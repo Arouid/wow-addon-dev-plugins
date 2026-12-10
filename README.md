@@ -9,10 +9,10 @@ cleaned up so it works on your addons too.
 
 It's early. There are two plugins.
 
-`wow-addon-dev` has four commands: `init` turns a folder into an addon workspace, `check` runs the
-checks I use before every commit, `new-addon` creates an addon that passes them from the start, and
+`wow-addon-dev` has these commands: `init` turns a folder into an addon workspace, `check` runs the
+checks I use before every commit, `new-addon` creates an addon that passes them from the start,
 `patch-diff` tells you after a patch what changed in Blizzard's UI code and where your addons use
-it. It also carries what my sessions read before touching the API (see below).
+it, and `study` reads the API and the top addons' code and proposes updates to the skills. It also carries what my sessions read before touching the API (see below).
 
 `dev-workflow-core` holds the hooks that keep a session honest, on any project, WoW or not: your
 checks run before Claude hands back and a failure sends it back to fix it, files and functions get
@@ -139,6 +139,30 @@ sees the UI code: data and server changes you still check in game.
 The first run asks you to clone the branch for your client into `Documentation/` (it gives you the
 command).
 
+## Studying the API and the top addons
+
+```
+/wow-addon-dev:study
+/wow-addon-dev:study --top 30 aura reads in combat
+/wow-addon-dev:study --repo someone/SomeAddon
+/wow-addon-dev:study --status
+```
+
+It hands the job to the `addon-researcher` agent. The agent starts from
+`docs/research/knowledge.md` in your workspace (what earlier runs and your own research already
+found, so it doesn't rediscover it), runs `patch-diff` for the API side, then keeps a ledger of the
+addon repositories for your client in `docs/research/repos.tsv`: GitHub code search on the `.toc`
+`Interface` lines, CurseForge downloads when it has a browser to read them with, and which commit of
+each repo it last read. Every run reads only what's new or pushed since: the best-ranked repos first.
+
+Before reading a repo it checks the license and any `AGENTS.md` or `CLAUDE.md` that refuses AI use,
+following the rules in your workspace's `CLAUDE.md`, and records a refusal so it never reads that
+repo again. What it finds goes into a dated report in `docs/research/runs/` with the proposed edits
+to `wow-forever-api` and `forever-techniques` written out, each with its source, license and status.
+It never edits the skills itself, and nothing it reads becomes "measured" until you've seen it in
+game. The bookkeeping is `scripts/study.js` (`discover`, `plan`, `mark`, `import`, `status`) if you
+want it without the agent.
+
 ## What Claude reads
 
 Skills load when the subject comes up, and agents are helpers Claude can hand a job to:
@@ -160,6 +184,8 @@ Skills load when the subject comes up, and agents are helpers Claude can hand a 
   gone.
 - The `api-gotcha-reviewer` agent reads your diff before a release and flags the traps above, each
   with the measured fact behind it, plus any new chat line that breaks `chat-output`.
+- The `addon-researcher` agent studies the API and the top addons' code and proposes skill edits
+  (see [Studying the API and the top addons](#studying-the-api-and-the-top-addons)).
 
 ## Guardrails
 
