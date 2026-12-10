@@ -269,9 +269,10 @@ Re-list after a patch: `grep -c "NeverSecret = true"` over `Blizzard_APIDocument
   `PLAYER_REGEN_DISABLED`. `CLICK <Button>:LeftButton` key bindings work → **measured**
   (Buff next, 2026-10-04).
 - A string from the network never goes into `macrotext` unsanitized (a newline adds a command).
-- **Secure snippets are broken** on Forever (`loadstring_untainted` missing): no `SecureHandler*`,
-  no state drivers; plain `SecureActionButtonTemplate` attributes work → **reported** (Priestly,
-  measured 70009). CVars an addon writes didn't survive a full client exit (69977): `/reload` proves
+- **Secure snippets: contradictory reports.** Broken on 70009 (`loadstring_untainted` missing: no
+  `SecureHandler*`, no state drivers; Priestly), but a probe on 70338 reports them working (Pagle,
+  see `references/dec-2026-sweep.md`). Re-probe in game before relying on them either way; plain
+  `SecureActionButtonTemplate` attributes work → **reported**. CVars an addon writes didn't survive a full client exit (69977): `/reload` proves
   breakage, never persistence.
 - **Before lockdown, officially**: `ADDON_RESTRICTION_STATE_CHANGED (type, state)` with state
   `Activating` (1) fires while a restriction is about to be enforced; enforcement waits for the end
@@ -420,7 +421,8 @@ flags. It DISAGREES with Forever's source on what an unusable `includeSpellIDs` 
 - `references/spellactivationoverlay.md` (MIT): proc alerts as engine aura slots built from your
   OWN XML template (`templateNames`), chosen per spell by `C_Secrets.GetSpellAuraSecrecy`.
 - `references/doesitdie.md` (MIT): an author's verified table of hidden vs readable values (target
-  health secret even out of combat, combo points secret, `UNIT_COMBAT` amounts readable),
+  health secret even out of combat, combo points secret, `UNIT_COMBAT` amounts readable on its
+  build, but secret since 70755: see `references/dec-2026-sweep.md`),
   StatusBar comparisons, `curve:Evaluate(secret)` erroring; plus TrufiGCD and tullaRange.
 - `references/tellmewhen.md` (GPL-3.0: ideas only): the "restricted mode" aura model (no
   enumeration in combat, only lookups by identifier; caches stale when combat ends without
@@ -444,8 +446,8 @@ flags. It DISAGREES with Forever's source on what an unusable `includeSpellIDs` 
   AND truth tests (secret booleans can't go in an `if`); secret colors draw black; aura reads refuse
   and `pcall` can't catch it; ask per aura index; interruptible is secret on every unit but you and
   your pet (color by `SetVertexColorFromBoolean`, decide only whether YOU can kick).
-- More in `references/addon-lessons.md`: **your layer from creature GUIDs** (RareNet: the
-  zoneUID field, 2 creatures to confirm), **mana regen facts** (FullManaForever: continuous regen,
+- More in `references/addon-lessons.md`: your layer from creature GUIDs (RareNet; **broken since
+  71037**, GUIDs are obfuscated: use `UnitPhaseReason`, see `references/dec-2026-sweep.md`), **mana regen facts** (FullManaForever: continuous regen,
   `GetPowerRegen` secret in combat, own casts and costs readable), Manners (`[@unit]` macro
   conditionals don't resolve on Forever; Forever-only spell ranks 1299xxx).
 - Small finds in `references/addon-lessons.md`: **LibEditMode** (Edit Mode integration for our
@@ -456,3 +458,12 @@ flags. It DISAGREES with Forever's source on what an unusable `includeSpellIDs` 
   `.toc` has no Forever line), HealBot and OPie (no public
   source: a download would need Finess's OK).
 
+## 14. December 2026 sweep (501 more Forever repos, builds 70338 to 71346)
+
+Read `references/dec-2026-sweep.md` for: corrections to the entries above (secure snippets, GUID
+layer detection, `UNIT_COMBAT` amounts, an empty aura list meaning "unknown", Arcane Intellect
+lasting 3600 s), more ways to read hidden values (combat-log message colours, frame-order
+attribution, spell cost revealing procs, tooltip line counts), GCD spell 29515 and `isOnGCD`,
+`IsNamePlateUnitBehindCamera`, talents by tree position, the calls now forbidden, and the open
+contradictions still to probe. All of it is **reported** until seen in game. API changes between
+those builds are in the `wow-forever-api` skill (`references/api-changes-70338-71346.md`).
