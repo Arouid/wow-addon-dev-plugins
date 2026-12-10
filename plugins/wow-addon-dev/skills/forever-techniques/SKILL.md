@@ -444,6 +444,10 @@ flags. It DISAGREES with Forever's source on what an unusable `includeSpellIDs` 
   AND truth tests (secret booleans can't go in an `if`); secret colors draw black; aura reads refuse
   and `pcall` can't catch it; ask per aura index; interruptible is secret on every unit but you and
   your pet (color by `SetVertexColorFromBoolean`, decide only whether YOU can kick).
+- `references/warlock-addons.md` (MIT / Apache-2.0 / GPL-2.0+, read 2026-12-10): the Forever
+  Warlock addons: DoTs by engine aura slots with `includeSpellIDs`, or remembered from your casts
+  with the aura instance-ID list as a side channel; Nightfall from Shadow Bolt's `castTime` reading 0;
+  shard deletion on the next hardware event; the pet spellbook only while the demon is out.
 - More in `references/addon-lessons.md`: **your layer from creature GUIDs** (RareNet: the
   zoneUID field, 2 creatures to confirm), **mana regen facts** (FullManaForever: continuous regen,
   `GetPowerRegen` secret in combat, own casts and costs readable), Manners (`[@unit]` macro
