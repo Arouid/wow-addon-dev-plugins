@@ -24,5 +24,10 @@ From the workspace folder (the one with `addons.json`).
    unasked. Findings with status **reported** or **declared** stay that until someone sees them in
    game.
 
-4. The run leaves the ledger (`docs/research/repos.tsv`), the knowledge file and the report changed
+4. If the report lists **gaps for the adversarial researcher** (places that end on "can't, the value
+   is secret"), start the `adversarial-researcher` agent on them without asking, with the report's
+   path, and add what it finds to your answer. Its ideas are logged in
+   `docs/research/workaround-log.md` with a status; none counts as true before a probe measured it.
+
+5. The run leaves the ledger (`docs/research/repos.tsv`), the knowledge file and the report changed
    in the workspace: say so, so they get committed with the workspace.

@@ -1,13 +1,14 @@
 ---
-description: "Build or change a WoW addon feature with four agents in sequence: a Prober that checks every API against the targeted client's UI source and drafts in-game probes, a Coder that writes the Lua from the Prober's report, a Tester that runs the checks, the headless tests and the API-trap review (five fix loops at most), and an Adversarial Researcher that looks for plain signals wherever a value came back secret. Ends with a checklist of what a person must try in game."
+description: "Build or change a WoW addon feature with four agents: a Prober that checks every API against the targeted client's UI source and drafts in-game probes, a Coder that writes the Lua from the Prober's report, a Tester that runs the checks, the headless tests and the API-trap review (five fix loops at most), and an Adversarial Researcher that is called automatically, at any step, as soon as an agent finds it can't do something because a value is secret: it comes back with plain signals and engine-side displays, and the Coder builds the ones that survive. Ends with a checklist of what a person must try in game."
 argument-hint: "<what to build or change> [in <addon>]"
 ---
 
 # Four agents, one feature
 
 You are the conductor. You don't write the implementation: you brief each agent, wait for its
-result, check it, and hand the next agent what it needs. Run the roles in this order and don't
-merge them. The user's request: $ARGUMENTS
+result, check it, and hand the next agent what it needs. Prober, Coder and Tester run in this order
+and are not merged; the Adversarial Researcher is an escalation that any of them can set off (see
+"A secret is a hand-off" below). The user's request: $ARGUMENTS
 
 Before anything else, read the workspace's `CLAUDE.md` and `addons.json` (which addon, which
 client), and load the `wow-forever-api` and `forever-techniques` skills when the target is Forever.
@@ -31,6 +32,11 @@ below.
 - `pcall` goes around one risky call, never around a block.
 - No automation of play, no protected call from addon code in combat, nothing that goes around a
   restriction.
+- **A secret is a hand-off, not a stop.** An agent that finds it can't do something because a value
+  is secret, throws under a restriction or comes back nil does not cut the feature, fake a value or
+  quietly write around it. It reports the gap to the conductor in four lines (the call, the unit,
+  the context, how it fails, and what the feature needed from it), then carries on with whatever
+  doesn't depend on it.
 
 ## 1. Prober (read-only)
 
@@ -56,13 +62,35 @@ agent on the diff. On a failure it finds the cause, fixes the code, and re-runs 
 fix loops at most; after the fifth it stops and reports the exact blocker. A `[SKIP]` is not a
 pass, and no test is weakened, skipped or deleted to get green.
 
-## 4. Adversarial Researcher
+## 4. Adversarial Researcher (automatic escalation)
 
-Runs the `adversarial-researcher` agent on every value the Prober's report or a probe marked
-secret, throwing or nil-under-restriction. It looks for a sanctioned way to show the value or a
-plain signal that answers the feature's real question, writes the probe that would prove it, and
-logs each idea with its status in `docs/research/workaround-log.md`. Nothing it proposes ships
-before a probe measured it in game.
+You start the `adversarial-researcher` agent yourself, without asking the user and without waiting
+for the end, each time one of these happens:
+
+- the Prober's report marks a value the feature needs as secret, throwing or nil under a
+  restriction;
+- the Coder or the Tester reports a gap under the hand-off rule above;
+- a probe result or a player's report shows a read that was expected plain coming back hidden.
+
+Give it the gap as reported, the feature's real question (a yes or no, an order, a moment, a bar:
+rarely the number), and the Prober's report. Several gaps can go to several researchers at once.
+
+What comes back is a list of ideas, each with a status, a derivation, a failure case and a probe,
+logged in `docs/research/workaround-log.md`. Sort them before the Coder sees any:
+
+- **Survives**: inside the agent's hard limits, and every call it needs was found in the UI source
+  (status `declared` or better). Hand it to the Coder, who builds it with its probe, guarded so
+  that a refusal in game falls back to "unknown" and never to a wrong answer. It stays labelled
+  unverified, and off by default where the addon has a switch, until a probe has measured it in
+  game.
+- **Waits**: status `idea`, or it needs a measurement before anyone can tell how to build it. It
+  stays in the log with its probe, and goes on the in-game checklist.
+- **Borderline**: it leans on a gap in the secrecy mechanism itself, or gives an edge over other
+  players. It goes to the user as a decision, not to the Coder.
+- **Dropped**: it crosses a hard limit. Say which one.
+
+If nothing survives, the feature is cut back to what the client allows, and the report says which
+gap stopped it and what was tried.
 
 ## Conductor: finish
 

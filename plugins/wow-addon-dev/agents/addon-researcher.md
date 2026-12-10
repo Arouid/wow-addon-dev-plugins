@@ -159,6 +159,10 @@ Write `docs/research/runs/<YYYY-MM-DD>.md`:
    applied as they stand. Whatever the workspace's policy allows for its own addons, a skill edit
    never carries another addon's code or text: the skills may be published.
 5. **Open questions and probes**: what needs an in-game test, as a `/dump` or a short probe.
+6. **Gaps for the adversarial researcher**: every place where an addon you read, or your own
+   reasoning, ends on "this can't be done because the value is secret". One line each: the call, the
+   context, what the feature wanted. Don't settle them yourself and don't drop them: whoever
+   launched the run hands that list to the `adversarial-researcher` agent.
 
 ## The knowledge file
 

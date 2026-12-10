@@ -4,6 +4,21 @@ Each plugin's `version` in `plugins/<plugin>/.claude-plugin/plugin.json` goes up
 release: Claude Code files an installed plugin by its version, so an update that keeps the same
 number may never reach people who already installed it.
 
+## wow-addon-dev 0.5.26 - 2026-12-10 (Finess's copy)
+
+- New agent `adversarial-researcher`: when a read comes back secret, throws under a restriction or
+  returns nil, it looks for a plain signal or an engine-side display that answers the feature's
+  real question, writes the read-only probe that would prove it, and logs the idea with a status
+  (idea, declared, reported, measured). Hard limits: plain signals only, never an attempt to turn a
+  secret into a readable value, nothing that drives an action.
+- New command `/wow-addon-dev:swarm`: Prober, Coder, Tester (five fix loops at most), with the
+  adversarial researcher as an **automatic escalation**: any agent that hits "can't, the value is
+  secret" reports the gap instead of cutting the feature, the conductor starts the researcher at
+  once, and the Coder builds the ideas that survive (found in the UI source, guarded, labelled
+  unverified until measured in game). Borderline ideas go to the user as a decision.
+- `/wow-addon-dev:study` and the `addon-researcher` agent hand the same kind of gap to the
+  adversarial researcher at the end of a run.
+
 ## wow-addon-dev 0.5.25 - 2026-12-10 (Finess's copy)
 
 - `forever-techniques`: the first study run's findings (`references/study-2026-12-10.md`, own-words
