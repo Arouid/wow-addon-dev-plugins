@@ -154,7 +154,8 @@ Write `docs/research/runs/<YYYY-MM-DD>.md`:
    (`skills/wow-forever-api/references/<file>.md`, `skills/forever-techniques/SKILL.md` or
    `references/<addon>.md`): the section to change and the text to add or replace, written in the
    skill's own style (own words, status, date, source, license). Small and exact, so they can be
-   applied as they stand.
+   applied as they stand. Whatever the workspace's policy allows for its own addons, a skill edit
+   never carries another addon's code or text: the skills may be published.
 5. **Open questions and probes**: what needs an in-game test, as a `/dump` or a short probe.
 
 ## The knowledge file
