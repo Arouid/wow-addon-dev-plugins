@@ -71,10 +71,10 @@ set.
 |---|---|
 | `references/missing-apis-and-guards.md` | porting Classic code, guarding a call, a feature that's silent with no error, spell ranks |
 | `references/taint-and-protected-frames.md` | `ADDON_ACTION_BLOCKED`/`FORBIDDEN`, attaching to a Blizzard frame, combat, menus, panels, toasts (the game's stack, open to addons), nameplates, casting on another player, `taint.log` starting over at each `/reload` |
-| `references/secret-values-and-lockdowns.md` | a "secret" error, dungeons, boss fights, addon messages refused in an instance, an aura read that returns `nil` in combat |
-| `references/chat-channels-and-communities.md` | channels, addon messages, communities, whispers, player names, "No player named" arriving ~110 s late, messages silently cut at 255 bytes, a channel (custom or the game's Trade) that stops at your underlying realm, the realm that follows the account, channel numbers kept between sessions (and swapped back from addon code), guilds that seem to cross realms, the friend list back on, guild chat linked to a Discord channel (what an addon sees of a Discord line) |
+| `references/secret-values-and-lockdowns.md` | a "secret" error, dungeons, boss fights, addon messages refused in an instance, an aura read that returns `nil` in combat, the battleground scoreboard during a match |
+| `references/chat-channels-and-communities.md` | channels, addon messages, communities, whispers, player names, "No player named" arriving ~110 s late, messages silently cut at 255 bytes, a channel (custom or the game's Trade) that stops at your underlying realm, the realm that follows the account, realm APIs that return `""` and `0` since build 71037, channel numbers kept between sessions (and swapped back from addon code), guilds that seem to cross realms, the friend list back on, guild chat linked to a Discord channel (what an addon sees of a Discord line, bursts into the Discord stream that come back shuffled, lines cut after 1,279 bytes by the bridge to Discord, deleting lines in game or from a Discord bot), a guild's roster through `C_Club` |
 | `references/professions-and-items.md` | `C_TradeSkillUI`, recipes, opening a profession, profession links |
-| `references/mail-trade-auction.md` | attachments, mail between players, trade, auction house |
+| `references/mail-trade-auction.md` | attachments, mail between players, taking gold from a stranger's mail (a confirmation first), trade, auction house |
 | `references/ui-rendering-and-assets.md` | textures, icons, world map, minimap, lists, layout |
 | `references/client-and-tooling.md` | SavedVariables, `.toc`, `/reload`, Lua 5.1, deploying |
 

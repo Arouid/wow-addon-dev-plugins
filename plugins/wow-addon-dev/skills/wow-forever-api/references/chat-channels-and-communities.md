@@ -6,8 +6,12 @@ Most of these rules were measured with two accounts on two clients, September an
 
 **Forever, 2026-09-27**, confirmed by `Blizzard_FrameXMLUtil\Camelot\NameUtil.lua`:
 - `UnitName(unit)` returns **`firstName, surname`**. The 2nd value is NOT the realm.
-- `GetUnitName(unit, true)` and `UnitFullName("player")` return **"First Surname"** (separator: a
-  space, `CHARACTERNAME_SURNAME_SEPARATOR`).
+- `GetUnitName(unit, true)` returns **"First Surname"** in one string (separator: a space,
+  `CHARACTERNAME_SURNAME_SEPARATOR`).
+- `UnitFullName("player")` doesn't give a realm either: its **2nd value is the surname**, as with
+  `UnitName` (2026-11-24, build 71037, `local _, r = UnitFullName("player")`; its 1st value wasn't
+  printed). `print(UnitFullName("player"))` shows the two values side by side, so it reads as
+  "First Surname" too.
 - The server uses the full name everywhere: sender of `CHAT_MSG_ADDON` / `CHAT_MSG_CHANNEL`, whisper
   target, channel members, `ClubMemberInfo.name`. The **full** name is unique; **several players can
   share a first name**.
@@ -116,6 +120,50 @@ a character on 4620, with no error. The charter was never turned in, so guild ch
 addon messages between realms are not measured. If they do cross, a guild is the only channel that
 spans realms.
 
+**On the live game (2026-11-16)**, a character of a guild typed
+`/dump GetNormalizedRealmName(), GetRealmID(), GetGuildInfo("player")`: `"CAMWOWEU5Realm6PvP"`,
+`6948`, then the guild's name, rank name, rank index, and `"CAMWOWEU4Realm4PvP"` as the guild's
+realm. The player only ever sees a ruleset ("PvP", faction chosen); the underlying realm names
+follow a `CAMWOWEU<n>Realm<m><Ruleset>` pattern, and a guild's home realm can differ from its
+member's own. `GetGuildInfo` returns that 4th value only when the guild's realm isn't yours, so
+don't count on it.
+
+**Since build 71037 (live, measured 2026-11-24), the realm APIs give nothing.** One character
+printed `GetRealmName()`, `GetNormalizedRealmName()` and `GetRealmID()` from a `/run` line, each
+string in brackets so an empty one shows: `""`, `""`, `0`. On 2026-11-16 (paragraph above), the
+same kind of call still gave `"CAMWOWEU5Realm6PvP"` and `6948`. No error, no `nil`: an empty string
+and a zero.
+
+- `""` is truthy in Lua, so `GetRealmName() or "?"` and `if realm then` let it through. A key built
+  as `name .. "-" .. GetRealmName()` becomes `name-`: that day, an addon's SavedVariables held
+  **two** entries for the same character, the old `name-<realm>` one and a new `name-` one. Its
+  login stamps date the switch: the last key with a realm was written on 2026-11-20, the first
+  without on 2026-11-23. Data saved under the old key is no longer found: an addon that loads "my"
+  entry at login starts from an empty one. Test for `""` and `0` explicitly, and decide what to do
+  with the old keys.
+- The rule above, "have them send their `GetRealmID()`", no longer tells realms apart: everybody
+  sends 0. The server field of `UnitGUID("player")` still works for now, but it is announced to go
+  too (below).
+- Blizzard's own UI code changed in the same build (code read in the 71037 UI source, not
+  measured): `Blizzard_FriendsFrame/Camelot/FriendsFrame.lua` and `UnitPopupSharedUtils.lua` stopped
+  comparing a friend's `realmName` with `GetRealmName()` and call a new
+  `C_BattleNet.IsGameAccountOnSameRealm(gameAccountID)` (secret arguments
+  `AllowedWhenUntainted`); their `realmID ~= 0` tests became a new `hasRealmInfo` field of
+  `BNetGameAccountInfo`. The game still knows the realms; it stopped telling addons.
+
+**The GUID still carries the realm** (same day, same build): `UnitGUID("player")` printed
+`Player-6948-…`, and `UnitGUID("target")` on a stranger `Player-6946-…`. The server field of a
+GUID is now the only way left to read a realm: yours from `UnitGUID("player")` (send it yourself
+if peers need it), someone else's only from a unit or a chat line that comes with a GUID (see the
+rules above). **It is announced to go as well** (relayed by a player on 2026-11-24, source not
+given, not measured: the GUID still carried it that day): Blizzard is said to be hiding realms so
+that players can't tell which layer they're on and switch layers at will. Treat the GUID's server
+field as a stopgap, and make sure an addon that reads it still works the day it's gone. An addon
+that re-announces realms to its peers hands out exactly what the game now hides.
+
+Not measured: the `guid` of a chat line since 71037; the 4th value of `GetGuildInfo`; what
+`IsGameAccountOnSameRealm` returns, and for whom.
+
 The game also keeps each character's **channel numbers** from one session to the next. A custom
 channel joined at the first login, before the zone's General arrived, took `/1`, and kept `/1` at
 the next logins with General on `/2` (a level 2 character, 2026-10-07): typing `/1` then writes
@@ -188,10 +236,27 @@ Forever, September 2026:
 - **A message's content is opaque**: `GetMessageInfo(...).content` returns `"|Kw1|k"`, resolved
   only when drawn. `type()` says `"string"`, `issecretvalue()` says `false`, `:match()` works: all
   three naive checks pass and the payload isn't there. Same opacity in
-  `CHAT_MSG_COMMUNITIES_CHANNEL`, despite the docs.
+  `CHAT_MSG_COMMUNITIES_CHANNEL`, despite the docs. Same in a guild's Discord stream (2026-11-16):
+  `C_Club.GetMessagesBefore` gave `"|Kw1150|k"` (9 bytes) for the player's **own** line typed in
+  game, while `author.isSelf` reads fine, and `CHAT_MSG_GUILD_DISCORD` carried that same line in plain
+  text. To find your own messages in a stream, use `author.isSelf` and `messageId.epoch`
+  (microseconds since the Unix epoch), never the text.
 - **Being a member doesn't give you the roster**: without `C_Club.FocusMembers(clubId)`,
   `GetMemberInfo` returns a table **whose fields are all nil** (which an `if info then` lets
   through). Wait for `AreMembersReady(clubId)`.
+- **A guild's roster** (2026-11-16, a 67-member guild, read by a regular member):
+  - `FocusMembers` then `C_GuildInfo.GuildRoster()`: 4 seconds later, `AreMembersReady` was true and
+    `GetClubMembers` gave all 67, the same count as `GetNumGuildMembers()`. A shorter wait wasn't
+    tried.
+  - Every `name` was "First Surname", with no realm. That includes the reader, whose character
+    lives on another underlying realm than the guild.
+  - `classID` and `level` are filled. `guildRankOrder` counts from 1 (1 = guild master), and
+    `guildRank` gives the rank's name. `presence` was 1 (online) or 3 (offline).
+  - `discordInfo` was nil for all 67 members, the reader included: the roster doesn't say who is
+    who on Discord.
+  - The old `GetGuildRosterInfo(i)` still exists and returns the same members, with the class as
+    an English token (`"SHAMAN"`) and the rank index counted **from 0**. Don't mix its rank with
+    `guildRankOrder`.
 - No professions in `ClubMemberInfo` for a character community (only for a guild). A usable name:
   `GetPlayerInfoByGUID(info.guid)`, returns 6 and 7 (`name`, `realmName`), inside a `pcall`.
 - `C_Club.SendMessage` carries `HasRestrictions`: a hardware event is required. An addon can
@@ -236,9 +301,11 @@ server and two characters in the guild:
   - On every ordinary guild line, `discordInfo` is a table too, with `userID = 0` and
     `fromDiscord = false`. Test `discordInfo.fromDiscord` (or `specialFlags == "DISCORD"`) before
     treating the sender as a player.
-- **A line written in game** reaches Discord under the player's **Discord account name**, never the
-  character's, with a controller badge: two characters of one Battle.net look the same there, so a
-  line meant to be read on Discord must name its character itself. Every hyperlink becomes plain text: an item link arrives as `[Taskmaster Axe]`
+- **A line written in game** reaches Discord under the player's **Discord account name**, with a
+  badge next to it. On 2026-11-23 that badge read the **character's full name** ("First Last"); it
+  was first noted (2026-10) as a plain controller badge. A bot gets the Discord account as the author
+  and the text as the content (the badge wasn't looked for in what the API returns), so a line meant
+  for a bot must name its character itself. Every hyperlink becomes plain text: an item link arrives as `[Taskmaster Axe]`
   (name only, no ID), a profession link `|Htrade:...|h[Cooking]|h` as `[Cooking]`. A line such as
   `WTB [item] x1 2g50s #CO0` stays readable; `LFW Cooking/[profession link] #CO` reads
   `LFW Cooking/[Cooking] #CO`. Item links in game chat use the quality markup `|cnIQ1:` (not `|cff...`).
@@ -262,14 +329,57 @@ server and two characters in the guild:
   character's name. Also from a **button click** (`C_Club.SendMessage` in an `OnClick`), and for a
   **regular member** (lowest rank, not an officer): the stream is listed for them too and their line
   reaches Discord (measured 2026-10-10 16:46, two accounts).
+- **Bursts and long lines** (2026-11-16, Forever 1.60.1, one typed slash command per burst):
+  - 10, 30, then 60 `C_Club.SendMessage` calls in a row: no error, no throttling, and every line
+    came back as `CHAT_MSG_GUILD_DISCORD` within 15 seconds.
+  - The first 8 lines of each burst came back **out of order** (10-line burst: 3, 7, 4, 8, 1, 6, 5,
+    2, 9, 10), the rest in order. Discord received them in that same shuffled order, so the shuffle
+    happens in the game, before Discord. Number your lines if the order matters. Another player's
+    line can also land between two of yours.
+  - The bridge posts about **one line every 0.5 s** to Discord: 60 lines took 31 seconds, and the
+    first appeared about 1 s after it was sent.
+  - Lines of 200, 250, 255, 256, 300, 400 and 500 bytes (accented letters included) were accepted
+    and came back whole in game. That's unlike addon messages, cut at 255 (above). On Discord, the
+    255-byte line arrived whole; the 500-byte one wasn't counted to the byte.
+  - **On Discord, a line stops after 1,279 bytes** (2026-11-23, separate stream, one line each, sent
+    by `C_Club.SendMessage` from a typed slash command by a regular member). A 1,000-byte line (971
+    characters, with accented letters and `_ : # / ; , =`) arrived identical to the byte. A
+    1,900-byte line (1,836 characters) arrived cut after **1,279 bytes** (1,236 characters): an exact
+    prefix, with nothing to say it was cut. In game the same line came back whole, 1,900 bytes, as
+    `CHAT_MSG_GUILD_DISCORD`: the game keeps it, and the cut happens on the way to Discord, in the
+    bridge. Discord's own limit (2,000 characters) isn't the one that bites. A line meant for Discord
+    stays under 1,279 bytes; addons reading it in game get it whole.
+- **An addon can delete its own lines in the stream** (2026-11-16): `C_Club.DestroyMessage` called
+  106 times in a row from one typed slash command, with no error. The game removed them
+  progressively: 83 were left after 5 seconds, none after about 50. The lines were found by
+  `author.isSelf` and `messageId.epoch`, because their text reads as a K-string (see Communities,
+  above).
+- **A line deleted in game stays on Discord** (2026-11-23): a line its author deleted in Guild &
+  Communities (right-click, Delete) was still in the linked channel afterwards, until it was deleted
+  there by hand. Measured with that hand deletion, not with `C_Club.DestroyMessage`. Deletions are
+  relayed one way only, from Discord to the game: to clear a line on both sides, delete it on
+  Discord (a bot can, below).
 - **A bot can't write to a linked channel**: any message from a Discord bot to the channel the guild
   is linked to is refused, as a reply or a plain message, even with Administrator (HTTP 403, code
   20062, "This action requires an application to be authorized by the user"). A bot can read it and
-  write elsewhere. A line relayed from the game carries the game's `application_id` and flags 65536,
-  under the player's own Discord account.
-- **A bot can delete in a linked channel**, though: with "Manage Messages" on that channel, deleting a
-  line relayed from the game works (measured 2026-10-10, Discord accepted it), and the line also
-  disappears from the guild's Discord stream in game.
+  write elsewhere. A line relayed from the game arrives under the player's own Discord account,
+  `bot=False`, with the game's `application_id` (`1384671873593512078`). The **flags vary by
+  account** (2026-11-16): 65536 on one player's lines, whether typed by hand in the stream or sent
+  by an addon, and 0 on two other players' lines. A line typed directly on Discord has no
+  `application_id` and flags 0. To tell a line from the game, test the `application_id`, not the
+  flag.
+- **A bot can delete in a linked channel**, though, with "Manage Messages" on that channel, and a
+  line it deletes **on its own** also disappears from the guild's Discord stream in game ("This
+  message has been deleted"; measured 2026-10-10, again 2026-11-16).
+  - **A bulk delete is not relayed** (2026-11-16): 107 relayed lines removed with Discord's
+    bulk-delete endpoint vanished from Discord but stayed in Guild & Communities for the whole
+    guild. Delete one message at a time.
+  - **No "too early" after all** (corrected 2026-11-23): the 404 "not found" noted here on
+    2026-11-16 for a line deleted right on arrival was never measured. It came from the bot: in
+    discord.py 2.7.1, `Message.delete()` takes only `delay` (no `reason`, unlike
+    `TextChannel.delete_messages`), and the call raised a `TypeError` that nothing logged. With the
+    call fixed, the bot deleted a relayed line on its own about ten minutes after it arrived, and it
+    went from Discord. A deletion right on arrival hasn't been measured since.
 - **Telling whether the guild is linked**: the Discord stream shows in `C_Club.GetStreams` (stream type
   `Enum.ClubStreamType.Discord`) **only in the separate stream**. In the mixed stream the guild is
   still linked, yet the list holds only `Guild` and `Officer`, and the `C_Discord` getters that would
