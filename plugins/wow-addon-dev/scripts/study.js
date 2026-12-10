@@ -6,7 +6,8 @@
 //
 //   node study.js discover [--interface 16001,Interface-Camelot,...] [--max-pages 10]
 //   node study.js plan     [--top 15] [--classes permissive,copyleft,custom,none] [--repo a/b ...] [--json]
-//   node study.js mark <owner/name> [--sha <commit>] [--verdict <v>] [--note <text>] [--downloads <n>] [--add]
+//   node study.js mark <owner/name> [--sha <commit>] [--verdict <v>] [--note <text>] [--downloads <n>]
+//                      [--studied-on YYYY-MM-DD] [--add]
 //   node study.js import <list.tsv> [--studied-on YYYY-MM-DD]
 //   node study.js status
 //
@@ -116,6 +117,7 @@ function mark(opts) {
   const today = new Date().toISOString().slice(0, 10);
   const row = L.markRow(rows, repo, {
     studied_sha: opts.sha, verdict: opts.verdict, note: opts.note, downloads: opts.downloads,
+    studied_on: opts.studiedOn,
   }, today);
   writeLedger(opts.ledger, rows);
   return `${row.repo}: ${row.verdict || 'no verdict'}${row.studied_sha ? ` at ${row.studied_sha.slice(0, 12)}` : ''}${row.studied_on ? ` (${row.studied_on})` : ''}`;

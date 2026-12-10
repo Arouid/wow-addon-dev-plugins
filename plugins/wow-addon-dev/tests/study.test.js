@@ -65,7 +65,9 @@ test('importRows maps the earlier sweep lists', () => {
     { repo: 'a/scanned', license: 'MIT', status: 'scanned' },
     { repo: 'a/listed', license: '-' },
     { repo: 'a/out', license: 'NOASSERTION', status: 'excluded (license)' },
+    { repo: 'a/later', license: '-', status: 'skipped: no license' },
   ], '2026-12-10');
+  assert.equal(rows[3].verdict, undefined);
   assert.equal(rows[0].studied_on, '2026-12-10');
   assert.equal(rows[1].studied_on, undefined);
   assert.equal(rows[2].verdict, 'skip-license');

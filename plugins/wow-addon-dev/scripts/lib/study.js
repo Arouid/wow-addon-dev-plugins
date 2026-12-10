@@ -80,7 +80,8 @@ function mergeRows(ledger, incoming) {
   return { rows: [...byKey.values()], added };
 }
 
-// Map an older list (the October and December sweeps) onto ledger columns.
+// Map an older list (the October and December sweeps) onto ledger columns: status "scanned" counts
+// as read on studiedOn, "excluded..." as skipped for good; anything else stays unread.
 function importRows(rows, studiedOn) {
   return rows
     .filter((r) => r.repo)
@@ -89,7 +90,7 @@ function importRows(rows, studiedOn) {
       if (r.status === 'scanned' && studiedOn) {
         out.studied_on = studiedOn;
         out.verdict = 'scanned';
-      } else if (r.status && /excluded|skip/i.test(r.status)) {
+      } else if (r.status && /^excluded/i.test(r.status)) {
         out.verdict = 'skip-license';
         out.note = r.status;
       }
