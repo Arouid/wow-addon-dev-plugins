@@ -13,6 +13,11 @@ number may never reach people who already installed it.
 - `scripts/study.js`: the ledger of addon repositories (`docs/research/repos.tsv`): `discover`
   (GitHub code search on `.toc` Interface lines, then license, stars and last push), `plan` (unread
   or pushed since read, best first), `mark`, `import`, `status`.
+- `scripts/gamedata.js`: spell and item lookups in Blizzard's Battle.net web API through
+  `@pinta365/blizzard_api` 0.9.1 (MIT, no dependencies, no install scripts; it knows the Forever
+  namespace): `spell <id>...`, `item <id>...`, `search spell|item <name>`. Credentials come from the
+  environment or a git-ignored `.env`; a tracked `.env` is refused. Not the in-game Lua API. The
+  `addon-researcher` agent uses it to check IDs when it's set up.
 
 ## wow-addon-dev 0.5.22 - 2026-10-14 (Finess's copy)
 

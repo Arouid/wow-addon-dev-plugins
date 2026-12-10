@@ -4,6 +4,9 @@
   "description": "Claude Code plugins for writing and maintaining World of Warcraft addons.",
   "license": "MIT",
   "engines": { "node": ">=20" },
+  "optionalDependencies": {
+    "@pinta365/blizzard_api": "0.9.1"
+  },
   "scripts": {
     "test": "node --test"
   }

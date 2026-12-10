@@ -1,6 +1,6 @@
 ---
 name: addon-researcher
-description: "Studies the API of the client a workspace targets (WoW: Forever first) and the code of its top addons, and proposes updates to the wow-forever-api and forever-techniques skills. One run: reads the workspace's research knowledge file first (what's already known, so nothing is rediscovered), refreshes Blizzard's UI source and reports what changed, updates the ledger of addon repositories (GitHub code search on .toc Interface lines, CurseForge popularity when a browser can reach it), checks each license and AI-use notice before reading, shallow-clones and reads the best unread or updated ones, diffs what they do against the skills, then writes a dated run report with proposed skill edits and appends what it learned to the knowledge file. Never edits the skills or any addon itself. Use for a periodic sweep (/wow-addon-dev:study), or to study named repos or one subject (\"how do the top addons read auras in combat now?\")."
+description: "Studies the API of the client a workspace targets (WoW: Forever first) and the code of its top addons, and proposes updates to the wow-forever-api and forever-techniques skills. One run: reads the workspace's research knowledge file first (what's already known, so nothing is rediscovered), refreshes Blizzard's UI source and reports what changed, updates the ledger of addon repositories (GitHub code search on .toc Interface lines, CurseForge popularity when a browser can reach it), checks each license and AI-use notice before reading, shallow-clones and reads the best unread or updated ones, diffs what they do against the skills, then writes a dated run report with proposed skill edits and appends what it learned to the knowledge file. Never edits the skills or any addon itself. Use for a periodic sweep (/wow-addon-dev:study), or to study named repos or one subject (\"how do the top addons read auras in combat now?\"). Can check spell and item IDs against Blizzard's web API when credentials are set."
 skills:
   - wow-addon-dev:wow-forever-api
   - wow-addon-dev:forever-techniques
@@ -122,6 +122,23 @@ Statuses follow `forever-techniques`: what another author says they saw in game 
 (with their date and build), Blizzard's source alone is **declared**, nothing is **measured** until
 someone of this workspace sees it in game. A finding that contradicts a measured entry is a question
 to re-test, never a correction by itself.
+
+## Checking IDs against Blizzard's game data (optional)
+
+`node "<plugin>/scripts/gamedata.js"` asks Blizzard's Battle.net **web** API about spells and items:
+`spell <id>...` (name and tooltip text), `item <id>...` (name, quality, levels, class),
+`search spell|item <name>` (the IDs behind a name, every rank). Use it when a finding, a skill entry or
+one of the workspace's addons rests on a spell or item ID: does the ID exist on Forever, is it the
+spell the code thinks it is, what does its tooltip say about duration or rank. Pass several IDs in one
+call.
+
+- It needs Battle.net API credentials and the `@pinta365/blizzard_api` package. If it answers that
+  either is missing, relay its message once in the report and go on without it: never ask for the
+  secret in chat, never write it anywhere, never install the package unasked.
+- It is not the in-game Lua API. It can't tell you whether a function exists, what is secret, or
+  what an addon may read in combat: that stays with the UI source and in-game tests.
+- A spell answer is a name and tooltip text only. "30 min" read from a tooltip is **declared** (web
+  API, with the date), never measured; an ID the API doesn't know is a question, not proof it's gone.
 
 ## Step 5: the run report
 

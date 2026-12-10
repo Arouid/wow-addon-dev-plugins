@@ -163,6 +163,30 @@ It never edits the skills itself, and nothing it reads becomes "measured" until 
 game. The bookkeeping is `scripts/study.js` (`discover`, `plan`, `mark`, `import`, `status`) if you
 want it without the agent.
 
+### Checking spell and item IDs
+
+```
+node <plugin>/scripts/gamedata.js spell 1459 1460 1461
+node <plugin>/scripts/gamedata.js search spell Arcane Intellect
+node <plugin>/scripts/gamedata.js item 5350 --json
+```
+
+`gamedata.js` asks Blizzard's Battle.net web API (through
+[@pinta365/blizzard_api](https://github.com/Pinta365/blizzard_api), MIT, which knows the Forever
+namespace) what a spell or item ID is on the client you target: name and tooltip text for a spell,
+name, quality, levels and class for an item, and every ID behind a name. It answers "is this vanilla
+ID still the right one on Forever?" without logging in. It is the web API, not the in-game Lua API:
+it says nothing about what an addon may call or read, and a spell comes back as tooltip text, so a
+duration is whatever the tooltip says.
+
+It needs two things, and tells you so if they're missing:
+
+- the package, installed where git won't see it:
+  `npm install --prefix tools/gamedata @pinta365/blizzard_api@0.9.1` from the workspace folder;
+- a Battle.net API client from <https://develop.battle.net/access/clients>, as `BLIZZARD_CLIENT_ID`
+  and `BLIZZARD_CLIENT_SECRET` in the environment or in a `.env` file at the workspace root. Keep
+  `.env` git-ignored: the script refuses to read one that git tracks.
+
 ## What Claude reads
 
 Skills load when the subject comes up, and agents are helpers Claude can hand a job to:
