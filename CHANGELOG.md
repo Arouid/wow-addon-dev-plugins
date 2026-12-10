@@ -4,6 +4,11 @@ Each plugin's `version` in `plugins/<plugin>/.claude-plugin/plugin.json` goes up
 release: Claude Code files an installed plugin by its version, so an update that keeps the same
 number may never reach people who already installed it.
 
+## wow-addon-dev 0.5.24 - 2026-12-10 (Finess's copy)
+
+- `study.js plan --repo`: asked-for repos now lead the list. They were sorted by score with the
+  rest, so `--top` dropped the small ones (found on the first study run).
+
 ## wow-addon-dev 0.5.23 - 2026-12-10 (Finess's copy)
 
 - New `addon-researcher` agent and `/wow-addon-dev:study` command: studies the client's API

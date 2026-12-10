@@ -122,7 +122,8 @@ function reasonToRead(row) {
 }
 
 // The reading list: repos never read, or pushed since they were read, best score first.
-// opts.classes limits the license classes (the workspace's policy); opts.repos forces given repos.
+// opts.classes limits the license classes (the workspace's policy); opts.repos forces given repos
+// in, ahead of the ranked ones.
 function plan(rows, opts = {}) {
   const today = opts.today || new Date().toISOString().slice(0, 10);
   const forced = new Set((opts.repos || []).map((r) => r.toLowerCase()));
@@ -133,9 +134,11 @@ function plan(rows, opts = {}) {
     const reason = isForced ? 'asked for' : reasonToRead(row);
     if (!reason) continue;
     if (!isForced && classes && !classes.has(row.class || licenseClass(row.license))) continue;
-    picked.push({ ...row, class: row.class || licenseClass(row.license), score: score(row, today), reason });
+    picked.push({ ...row, class: row.class || licenseClass(row.license), score: score(row, today), reason, forced: isForced });
   }
-  picked.sort((a, b) => b.score - a.score || a.repo.localeCompare(b.repo));
+  // Asked-for repos lead, whatever their score: otherwise --top cuts the small ones off the list.
+  picked.sort((a, b) => (b.forced - a.forced) || b.score - a.score || a.repo.localeCompare(b.repo));
+  for (const r of picked) delete r.forced;
   return opts.top ? picked.slice(0, opts.top) : picked;
 }
 
