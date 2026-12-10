@@ -4,6 +4,21 @@ Each plugin's `version` in `plugins/<plugin>/.claude-plugin/plugin.json` goes up
 release: Claude Code files an installed plugin by its version, so an update that keeps the same
 number may never reach people who already installed it.
 
+## wow-addon-dev 0.5.23 - 2026-12-10 (Finess's copy)
+
+- New `addon-researcher` agent and `/wow-addon-dev:study` command: studies the client's API
+  (through `patch-diff`) and the top addons' code, license-checked before reading, starting from the
+  workspace's `docs/research/knowledge.md` and appending to it, and writes a dated report with
+  proposed edits to `wow-forever-api` and `forever-techniques`. It never edits the skills itself.
+- `scripts/study.js`: the ledger of addon repositories (`docs/research/repos.tsv`): `discover`
+  (GitHub code search on `.toc` Interface lines, then license, stars and last push), `plan` (unread
+  or pushed since read, best first), `mark`, `import`, `status`.
+- `scripts/gamedata.js`: spell and item lookups in Blizzard's Battle.net web API through
+  `@pinta365/blizzard_api` 0.9.1 (MIT, no dependencies, no install scripts; it knows the Forever
+  namespace): `spell <id>...`, `item <id>...`, `search spell|item <name>`. Credentials come from the
+  environment or a git-ignored `.env`; a tracked `.env` is refused. Not the in-game Lua API. The
+  `addon-researcher` agent uses it to check IDs when it's set up.
+
 ## wow-addon-dev 0.5.22 - 2026-10-14 (Finess's copy)
 
 - Merged Wafhien's 0.3.10 to 0.4.1 (the four entries below Finess's 0.4.0): the Discord bridge

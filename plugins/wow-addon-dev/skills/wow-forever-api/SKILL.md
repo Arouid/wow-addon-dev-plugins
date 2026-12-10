@@ -77,6 +77,7 @@ set.
 | `references/mail-trade-auction.md` | attachments, mail between players, taking gold from a stranger's mail (a confirmation first), trade, auction house |
 | `references/ui-rendering-and-assets.md` | textures, icons, world map, minimap, lists, layout |
 | `references/client-and-tooling.md` | SavedVariables, `.toc`, `/reload`, Lua 5.1, deploying |
+| `references/api-changes-70338-71346.md` | what changed between builds 70338 and 71346 (Oct to Dec 2026): newly secret values (loss of control, `UNIT_COMBAT` amounts), forbidden calls, obfuscated GUIDs, realm APIs, new APIs, and Blizzard's stated policy |
 
 ## Adding a fact
 
