@@ -4,6 +4,19 @@ Each plugin's `version` in `plugins/<plugin>/.claude-plugin/plugin.json` goes up
 release: Claude Code files an installed plugin by its version, so an update that keeps the same
 number may never reach people who already installed it.
 
+## wow-addon-dev 0.5.25 - 2026-12-10 (Finess's copy)
+
+- `forever-techniques`: the first study run's findings (`references/study-2026-12-10.md`, own-words
+  notes from JustAC, the Necrosis port, Questie, ConsolePort, oUF, GSE, DBM, BigWigs, ElvUI and All
+  The Things): spell 1283885 as a global-cooldown reference that is never secret, the lockout on a
+  spell as a duration object, cast pushback steps, `UNIT_COMBAT` result words and `PARTY_KILL` in
+  combat, the built-in damage meter after a fight, the 44 macro conditionals the client knows,
+  incoming-summon status, handing an item over with the secure `target` action, where tooltips
+  turn secret, a taint-hunting method. All reported or declared, nothing seen in game yet.
+- `forever-techniques`: secure snippets are no longer "contradictory": broken on 69893 and 70009
+  only, working from 70338 on (the 70425 measurement in `wow-forever-api`, plus four addons that
+  ship them). The December sweep's GCD entry now points to 1283885.
+
 ## wow-addon-dev 0.5.24 - 2026-12-10 (Finess's copy)
 
 - `study.js plan --repo`: asked-for repos now lead the list. They were sorted by score with the

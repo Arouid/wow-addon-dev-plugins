@@ -70,8 +70,9 @@ Status words follow SKILL.md. "author" = the other addon's author measured it in
 
 ## Cooldowns, GCD and engine widgets (Stormhide, MIT, measured 2026-10-10 unless noted)
 
-- **The GCD spell on Forever is 29515**; 61304 returns nothing (Fathom confirms). `isOnGCD` in combat
-  can be:
+- **The GCD spell on Forever is 29515**; 61304 returns nothing (Fathom confirms). Its duration is
+  secret in combat: spell 1283885 is never secret (`references/study-2026-12-10.md`). `isOnGCD` in
+  combat can be:
   - `true`: only the GCD covers the spell;
   - `false`: the spell's own cooldown;
   - `nil`: an off-GCD spell.

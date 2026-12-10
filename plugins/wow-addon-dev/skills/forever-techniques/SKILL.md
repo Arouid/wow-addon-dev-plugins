@@ -1,6 +1,6 @@
 ---
 name: forever-techniques
-description: "A catalog of TECHNIQUES that work (or are expected to) on WoW: Forever 1.60.1: the five ways to derive a conditional from hidden (secret) values, learned building Mage Kit (Finess, 2026-10-07 to 10-10) and from reading 40+ Forever addons whose licenses allow it (EverAuras, ForeverAuras, Plater, TellMeWhen, Cooldown Manager Centered, Enhance QoL, Priestly, BazUI, ...; own-words notes in references/). Covers: reading what the game hides (aura filters and their identity rule, engine-drawn timers, colors and GEOMETRY GATES from secret values, aura sounds and animations the engine plays), which aura reads survive combat, exact distance without a distance API, enemy awareness (stealth, who targets you, PvP flags, layers), secure buttons (snippets are broken), Cooldown Manager hooks, the full C_Secrets predicate kit, and the frontier still to probe. Each entry: the technique, its proof (Blizzard source, in-game measurement or another author's dated report) and its status (measured / partly / declared / reported / candidate / broken). Use when designing a Forever feature, when an old technique fails on secret values, before calling something impossible, or before reading another addon (license rules). Complements wow-forever-api (facts) with ways to build on them."
+description: "A catalog of TECHNIQUES that work (or are expected to) on WoW: Forever 1.60.1: the five ways to derive a conditional from hidden (secret) values, learned building Mage Kit (Finess, 2026-10-07 to 10-10) and from reading 40+ Forever addons whose licenses allow it (EverAuras, ForeverAuras, Plater, TellMeWhen, Cooldown Manager Centered, Enhance QoL, Priestly, BazUI, ...; own-words notes in references/). Covers: reading what the game hides (aura filters and their identity rule, engine-drawn timers, colors and GEOMETRY GATES from secret values, aura sounds and animations the engine plays), which aura reads survive combat, exact distance without a distance API, enemy awareness (stealth, who targets you, PvP flags, layers), secure buttons (snippets: broken on the first builds, working since 70338), Cooldown Manager hooks, the full C_Secrets predicate kit, and the frontier still to probe. Each entry: the technique, its proof (Blizzard source, in-game measurement or another author's dated report) and its status (measured / partly / declared / reported / candidate / broken). Use when designing a Forever feature, when an old technique fails on secret values, before calling something impossible, or before reading another addon (license rules). Complements wow-forever-api (facts) with ways to build on them."
 ---
 
 # Forever techniques (from Mage Kit)
@@ -269,11 +269,14 @@ Re-list after a patch: `grep -c "NeverSecret = true"` over `Blizzard_APIDocument
   `PLAYER_REGEN_DISABLED`. `CLICK <Button>:LeftButton` key bindings work → **measured**
   (Buff next, 2026-10-04).
 - A string from the network never goes into `macrotext` unsanitized (a newline adds a command).
-- **Secure snippets: contradictory reports.** Broken on 70009 (`loadstring_untainted` missing: no
-  `SecureHandler*`, no state drivers; Priestly), but a probe on 70338 reports them working (Pagle,
-  see `references/dec-2026-sweep.md`). Re-probe in game before relying on them either way; plain
-  `SecureActionButtonTemplate` attributes work → **reported**. CVars an addon writes didn't survive a full client exit (69977): `/reload` proves
-  breakage, never persistence.
+- **Secure snippets work on current builds; ours is still to probe.** Broken on 69893 and 70009
+  (`loadstring_untainted` missing: no `SecureHandler*`, no state drivers; Priestly). Working since:
+  a probe on 70338 (Pagle, `references/dec-2026-sweep.md`), a measurement on 70425 in
+  `wow-forever-api` (`taint-and-protected-frames.md`, stepping a secure button in combat), and GSE,
+  ConsolePort and the Necrosis port ship them for Forever (`references/study-2026-12-10.md`). Inside
+  a snippet use `newtable()`, not `{}`. Plain `SecureActionButtonTemplate` attributes work on every
+  build → **reported**. CVars an addon writes didn't survive a full client exit (69977): `/reload`
+  proves breakage, never persistence.
 - **Before lockdown, officially**: `ADDON_RESTRICTION_STATE_CHANGED (type, state)` with state
   `Activating` (1) fires while a restriction is about to be enforced; enforcement waits for the end
   of that dispatch. Types: 0 Combat, 1 Encounter, 2 ChallengeMode, 3 PvPMatch, 4 Map, 5 Chat (addon
@@ -471,3 +474,14 @@ attribution, spell cost revealing procs, tooltip line counts), GCD spell 29515 a
 `IsNamePlateUnitBehindCamera`, talents by tree position, the calls now forbidden, and the open
 contradictions still to probe. All of it is **reported** until seen in game. API changes between
 those builds are in the `wow-forever-api` skill (`references/api-changes-70338-71346.md`).
+
+## 15. Study run 2026-12-10 (the big addons: JustAC, Questie, ConsolePort, GSE, the boss mods)
+
+Read `references/study-2026-12-10.md` for: spell **1283885** as a global-cooldown reference that is
+never secret (prefer it to 29515, whose duration is secret in combat), the lockout on a spell as a
+duration object, cast pushback steps, `UNIT_COMBAT` result words (RESIST, IMMUNE...) in combat and
+`PARTY_KILL` to clear timers, no DoT carry-over on refresh, the built-in damage meter after a fight
+(session IDs, wand as spell 75), the 44 macro conditionals the client knows (an unknown one reads
+true), incoming-summon status per player, handing an item over with the secure `target` action,
+where tooltips turn secret, what a secret string allows, and a taint-hunting method. All of it is
+**reported** or **declared** until seen in game.
