@@ -88,6 +88,11 @@ test('plan lists unread and pushed-since repos, best first, and honors skips and
   assert.ok(!licensed.some((r) => r.repo === 'a/nolicense'));
   const forced = L.plan(rows, { today: '2026-12-10', repos: ['A/STALE'], top: 10 });
   assert.ok(forced.some((r) => r.repo === 'a/stale' && r.reason === 'asked for'));
+  // An asked-for repo leads the list even when --top would cut it by score.
+  const small = L.plan(rows, { today: '2026-12-10', repos: ['a/pushed'], top: 1 });
+  assert.deepEqual(small.map((r) => r.repo), ['a/pushed']);
+  assert.equal(small[0].reason, 'asked for');
+  assert.ok(!('forced' in small[0]));
   assert.equal(L.plan(rows, { today: '2026-12-10', top: 1 }).length, 1);
 });
 

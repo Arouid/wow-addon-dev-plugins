@@ -13,6 +13,8 @@ number may never reach people who already installed it.
 - `scripts/study.js`: the ledger of addon repositories (`docs/research/repos.tsv`): `discover`
   (GitHub code search on `.toc` Interface lines, then license, stars and last push), `plan` (unread
   or pushed since read, best first), `mark`, `import`, `status`.
+- `study.js plan --repo`: asked-for repos now lead the list. They were sorted by score with the
+  rest, so `--top` dropped the small ones (found on the first run, 2026-12-10).
 - `scripts/gamedata.js`: spell and item lookups in Blizzard's Battle.net web API through
   `@pinta365/blizzard_api` 0.9.1 (MIT, no dependencies, no install scripts; it knows the Forever
   namespace): `spell <id>...`, `item <id>...`, `search spell|item <name>`. Credentials come from the
