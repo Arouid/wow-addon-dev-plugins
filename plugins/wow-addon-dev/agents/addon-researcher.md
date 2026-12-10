@@ -75,6 +75,8 @@ Run from the workspace root (`node "<plugin>/scripts/study.js" ...`):
    refreshed.
 3. `plan --top <n>` (default 15; the caller may give more) prints the reading list: repos never
    read or pushed since they were read, best score first. `--repo <owner/name>` forces a repo in.
+   Repos listed under "Read next" in the knowledge file come before the ranked list, within the
+   same limit: pass them with `--repo`, and take each off that section once it's marked read.
    Add `--classes` to leave out license classes the workspace policy forbids outright.
 
 ## Step 3: licenses before reading
@@ -168,6 +170,7 @@ about 30 KB): one line per fact or decision, a link for anything longer. Outline
 - **What we know** by subject (secret values and auras, cooldowns, combat log, comms and chat,
   secure code and taint, nameplates and units, map and distance, client changes by build): one line
   each with status and source. Only what the skills don't hold yet, or a pointer to where they do.
+- **Read next**: repos a person asked for; they go before the ranked queue.
 - **Contradictions to re-test** in game, with both sources.
 - **Frontier**: what nobody has solved yet and is worth probing.
 - **Run log**: one line per run (date, build, repos read, report link).
