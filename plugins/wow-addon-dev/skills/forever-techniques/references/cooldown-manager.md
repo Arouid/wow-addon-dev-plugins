@@ -37,6 +37,10 @@ event itself) of deriving a conditional. **Corrected 2026-10-10** (Context's cri
 - Fire regardless of alerts: **on cooldown** (`RefreshSpellCooldownInfo`, on the GCD-to-real-cooldown
   transition only, `allowOnCooldownAlert`), **aura applied / removed** (the viewer's `UNIT_AURA`
   path through `auraInstanceIDToItemFramesMap`), **pandemic** (registers its own OnUpdate).
+  **Corrected 2026-12-11: on Forever the pandemic edge never fires.** The trigger time is set only
+  when `C_UnitAuras.GetRefreshCarryOverDuration` is above 0 (`CooldownViewer.lua:526-540`, build
+  71346), and a vanilla refresh carries nothing over; EllesmereUI 10.1.1 switches every pandemic
+  path off on Forever (`ellesmereui-secrets.md`).
 - Fire ONLY with a player-set alert: **available** and **charge gained** come from the item's
   `OnUpdate`, and `NeedsOnUpdateRegistration` is `pandemicAlertTriggerTime or next(alertsByEvent)`.
   To know a cooldown ended, read the never-secret `isActive` of `C_Spell.GetSpellCooldown` (false
@@ -60,7 +64,9 @@ event itself) of deriving a conditional. **Corrected 2026-10-10** (Context's cri
    read from the item may be secret: test `issecretvalue` first, then display only.
 6. **Decorate, don't own**: adding our own child regions (a glow, a border, a text) to an item is
    possible but the item may become forbidden to tainted code while auras are secret; prefer our OWN
-   frames positioned over the viewer, or our own displays fed by the hooked edges.
+   frames positioned over the viewer, or our own displays fed by the hooked edges. (2026-12-11:
+   per EllesmereUI 10.1.1, items refusing addon calls is a 12.2 behavior; on Forever it re-anchors
+   and restyles Blizzard's item frames directly, in combat too. Still the safer habit.)
 7. **Hooks cost CPU billed to us**: keep hook bodies tiny (set a flag, enqueue), do the work on a
    throttled tick; zero allocation in paths that run every frame.
 8. **Combat**: no creation of secure things in combat; anything protected is created out of combat
