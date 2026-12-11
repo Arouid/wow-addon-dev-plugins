@@ -4,7 +4,7 @@ Each plugin's `version` in `plugins/<plugin>/.claude-plugin/plugin.json` goes up
 release: Claude Code files an installed plugin by its version, so an update that keeps the same
 number may never reach people who already installed it.
 
-## wow-addon-dev 0.5.29 - 2026-12-11 (Finess's copy)
+## wow-addon-dev 0.5.30 - 2026-12-11 (Finess's copy)
 
 - `forever-techniques`: three reference files from a module-by-module read of EllesmereUI 10.1.1
   (own-words notes; its license reserves all rights, no code copied), indexed in a new section 16
