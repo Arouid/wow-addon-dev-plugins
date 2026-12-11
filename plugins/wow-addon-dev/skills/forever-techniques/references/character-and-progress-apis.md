@@ -40,9 +40,13 @@ rested experience, data not loaded yet). Show a mark for each, not `0` and not a
   - Let the engine draw the live one. `FontString:SetFormattedText` and `SetText` are declared to
     take a secret from addon code (`SecretArguments = "AllowedWhenTainted"`; the text then carries
     the Text aspect, and its getters hand back secrets). Pass the value straight from the read to
-    the call, guarded: only the `text` argument of `SetFormattedText` is declared, so whether a
-    secret is taken as a `%d` or `%.1f` argument is **not measured yet**. Do no Lua work on the
-    value (no sum, comparison, colour or sort), anchor nothing to that text, read nothing back.
+    the call, guarded: only the `text` argument of `SetFormattedText` is declared. Seen
+    2026-12-11 in a solo fight in the open world (one screenshot of a character window): 27 secret
+    stats passed to ONE `SetFormattedText` call as `%d`, `%+d` and `%.1f` arguments were drawn as
+    numbers. A probe line that records it is still to be read, so keep the guard and a fallback.
+    Do no Lua work on the value (no sum, comparison, colour or sort), anchor nothing to that
+    text, read nothing back. Layout: a live number with its remembered twin beside it is long;
+    plan three values to a row, since the text's width can't be measured once it holds a secret.
 - **Talents are a trait tree.** `GetNumTalentTabs`, `GetTalentTabInfo`, `GetNumTalents`,
   `GetTalentInfo`, `UnitCharacterPoints` and `GetActiveTalentGroup` are in no file of the build
   (measured 2026-12-10: nil in game, and so is the bare `GetSpecialization`). The route below was
@@ -170,10 +174,10 @@ the fight.
 
 ## Still to measure in game
 
-Whether `SetFormattedText` takes a secret stat as a printf argument from addon code; whether a
-stat read is still plain when the restriction is announced; how often the stat events fire in a
-fight; the same reads in a dungeon and a battleground (in a solo fight in the open world identity,
-gear, talents, professions, skills and Legacy read exactly as out of combat); whether the
-completed count of `GetCategoryNumAchievements` is the account's or the character's; whether
-`GetCategoryList` holds only Legacy challenges; whether a folded skill header drops its lines from
-the count.
+A probe line confirming that `SetFormattedText` takes a secret stat as a printf argument (seen
+once on screen); whether a stat read is still plain when the restriction is announced; how often
+the stat events fire in a fight; the same reads in a dungeon and a battleground (in a solo fight
+in the open world identity, gear, talents, professions, skills and Legacy read exactly as out of
+combat); whether the completed count of `GetCategoryNumAchievements` is the account's or the
+character's; whether `GetCategoryList` holds only Legacy challenges; whether a folded skill header
+drops its lines from the count.
