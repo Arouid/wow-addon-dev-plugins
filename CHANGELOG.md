@@ -4,6 +4,15 @@ Each plugin's `version` in `plugins/<plugin>/.claude-plugin/plugin.json` goes up
 release: Claude Code files an installed plugin by its version, so an update that keeps the same
 number may never reach people who already installed it.
 
+## wow-addon-dev 0.5.33 - 2026-12-11 (Finess's copy)
+
+- `forever-techniques`: new reference `character-and-progress-apis.md` and section 18, what the UI
+  source of build 71346 declares for a character sheet (identity, stats, gear, talents,
+  professions, achievements). A character's own stats can be secret; talents are a trait tree read
+  with two `C_Traits` calls; the third value of `GetProfessions()` is First Aid; achievements are
+  Legacy challenges that count only when this character earned them; several Classic shapes
+  changed (`UnitArmor`, `UnitResistance`, `GetSpellCritChance`). Declared, not seen in game.
+
 ## wow-addon-dev 0.5.32 - 2026-12-11 (Finess's copy)
 
 - `forever-techniques`: new reference `measured-2026-12-11.md` and section 17, our first own

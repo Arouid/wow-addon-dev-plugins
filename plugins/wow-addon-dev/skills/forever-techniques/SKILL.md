@@ -538,3 +538,23 @@ holds our own measurements (one character, solo, in and out of combat; no instan
 This moves to **measured** (open world): the gate of section 16, the 1283885 reference of section
 15, and "aura lists raise in a fight". A plain `1 / 0` did not raise, against the note in
 `references/ellesmereui-framework.md` ("no division without a check").
+
+## 18. Character, gear, talents, professions and achievements (read in the source, 2026-12-11)
+
+Read `references/character-and-progress-apis.md` before writing anything that shows who the
+character is, its stats, its gear, its talents, its professions or its achievements. About 120
+functions and events, read in the UI source of build 71346; **declared**, not seen in game.
+
+- **A value you could not get is never a zero.** Keep four cases apart for every field: withheld
+  (secret), no such function, the call raised, or the client's own "nothing".
+- **Your own stats can be secret** (`SecretWhenUnitStatsRestricted` has no unit condition; measured
+  in a battleground). Blizzard's character panel does arithmetic on them untested: don't copy it.
+- **Talents are a trait tree**: two `C_Traits` calls give the three tabs and the points in each.
+  The Classic talent globals are gone, and a class has one specialization ID.
+- **`GetProfessions()` hands back First Aid in third place**, and `C_TradeSkillUI` can answer 0/0
+  for a profession you have.
+- **Achievements are Legacy challenges**: yours means `completed and wasEarnedByMe`, and the points
+  are a trait currency.
+- Changed shapes (`UnitArmor`, `UnitResistance`, `GetSpellCritChance`, `UnitName`'s surname, the
+  empty realm), the bare names that are only deprecation shims, and why the `.toc` line, not the
+  folder name, says which Blizzard file loads.
