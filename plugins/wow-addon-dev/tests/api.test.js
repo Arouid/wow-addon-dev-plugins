@@ -133,7 +133,7 @@ test('api: an addon that only uses names from the UI source passes, and the inde
   const root = workspace(GOOD);
   const r = api(root);
   assert.equal(r.code, 0, r.out);
-  assert.match(r.out, /\[OK\]\s+api\s+every Blizzard name used is in the UI source \(forever 1\.60\.1\.99999\)/);
+  assert.match(r.out, /\[OK\]\s+api\s+every Blizzard name checked is in the UI source \(forever 1\.60\.1\.99999\)/);
   assert.ok(fs.existsSync(path.join(root, 'Documentation/wow-ui-source-forever.api-index.json')));
 });
 
@@ -158,16 +158,41 @@ test('api: a typo, a shim, another client\'s API, an unknown event and template 
   assert.match(r.out, /template NoSuchTemplate: not found/);
   assert.match(r.out, /C_Spell\.GetSpelName: not found/);
   assert.match(r.out, /Enum\.NoSuchEnum: not found/);
-  assert.match(r.out, /UnitBuff\(\): not found/);
-  assert.match(r.out, /8 name\(s\) not found/);
-  assert.match(r.out, /Not found is not proof/);
+  assert.match(r.out, /\[API\? forever\] Hello\/Hello\.lua:19 UnitBuff\(\): not in the UI source/);
+  assert.match(r.out, /7 name\(s\) not found in the UI source \(forever 1\.60\.1\.99999\); 1 global\(s\) to confirm in game/);
+  assert.match(r.out, /To confirm: \/dump the name in game/);
 });
 
 test('api: a name the file tests for first, or listed as known, is left alone', () => {
-  const code = GOOD + 'if C_Later and C_Later.Thing then C_Later.Thing() end\nif NewGlobal then NewGlobal() end\nEngineOnly()\n';
+  const code = GOOD + 'if C_Later and C_Later.Thing then C_Later.Thing() end\nif NewGlobal then NewGlobal() end\nf:NoSuchMethod()\n';
   assert.equal(api(workspace(code)).code, 1);
-  const r = api(workspace(code, { api: { known: ['EngineOnly'] } }));
+  const r = api(workspace(code, { api: { known: ['NoSuchMethod'] } }));
   assert.equal(r.code, 0, r.out);
+});
+
+test('api: a global the source never mentions is a question, not a failure, unless "strict"; measured names are present', () => {
+  const code = GOOD + 'EngineOnly()\nlocal i = GetMacroIndexByName("x")\n';
+  const r = api(workspace(code));
+  assert.equal(r.code, 0, r.out);
+  assert.match(r.out, /\[OK\]\s+api\s+every Blizzard name checked is in the UI source \(forever 1\.60\.1\.99999\); 1 global\(s\) to confirm in game/);
+  assert.match(r.out, /\[API\? forever\] Hello\/Hello\.lua:12 EngineOnly\(\): not in the UI source/);
+  assert.doesNotMatch(r.out, /GetMacroIndexByName/);
+  const strict = api(workspace(code, { api: { strict: true } }));
+  assert.equal(strict.code, 1);
+  assert.match(strict.out, /\[API forever\] Hello\/Hello\.lua:12 EngineOnly\(\): not found/);
+  assert.equal(api(workspace(code, { api: { known: ['EngineOnly'] } })).out.includes('EngineOnly'), false);
+});
+
+test('measured-globals.json: every entry says on which build, when and how it was seen', () => {
+  const data = JSON.parse(fs.readFileSync(path.join(__dirname, '../scripts/data/measured-globals.json'), 'utf8'));
+  for (const [flavor, names] of Object.entries(data)) {
+    if (flavor.startsWith('_')) continue;
+    for (const [name, e] of Object.entries(names)) {
+      assert.match(e.build, /^\d+\.\d+\.\d+\.\d+$/, `${flavor}.${name}.build`);
+      assert.match(e.date, /^\d{4}-\d{2}-\d{2}$/, `${flavor}.${name}.date`);
+      assert.ok(e.how, `${flavor}.${name}.how`);
+    }
+  }
 });
 
 test('api: skipped, with the clone command, when the UI source is not there; and on "api": "skip"', () => {
@@ -207,7 +232,7 @@ test('--negative: a skipped check is reported unproven, and a red workspace is r
   assert.equal(skipped.code, 0);
   assert.match(skipped.out, /\[UNPROVEN\] api\s+the check is skipped/);
   assert.match(skipped.out, /1 check\(s\) unproven/);
-  const red = run(['--root', workspace(GOOD + 'NoSuchThing()\n'), '--only', 'api', '--negative']);
+  const red = run(['--root', workspace(GOOD + 'f:NoSuchThing()\n'), '--only', 'api', '--negative']);
   assert.equal(red.code, 1);
   assert.match(red.out, /already fail: negative mode needs a green run/);
 });

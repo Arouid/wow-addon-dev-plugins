@@ -29,6 +29,16 @@ const LUA_BASE = new Set(['assert', 'collectgarbage', 'dofile', 'error', 'gcinfo
   'load', 'loadfile', 'loadstring', 'module', 'newproxy', 'next', 'pairs', 'pcall', 'print', 'rawequal', 'rawget', 'rawset',
   'require', 'select', 'setfenv', 'setmetatable', 'tonumber', 'tostring', 'type', 'unpack', 'xpcall']);
 
+// Engine names seen in game that the UI source never mentions: data/measured-globals.json.
+function measuredNames(flavor) {
+  try {
+    const all = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'data', 'measured-globals.json'), 'utf8'));
+    return new Set(Object.keys(all[flavor] || {}));
+  } catch {
+    return new Set();
+  }
+}
+
 function sourceDir(root, flavor) {
   const branch = FLAVOR_BRANCH[flavor];
   return branch ? path.join(root, 'Documentation', `wow-ui-source-${branch}`) : null;
@@ -208,9 +218,12 @@ function verdict(map, name) {
 
 const SHOWN = { global: (n) => `${n}()`, method: (n) => `:${n}()`, pair: (n) => n, event: (n) => `event ${n}`, template: (n) => `template ${n}` };
 
-// One problem per name: { name, kind, why, where: 'file:line', count }.
+// One problem per name: { name, kind, why, where: 'file:line', count, soft }. `soft` marks a
+// global function the source doesn't mention at all: the engine defines some in C with no doc, so
+// that alone is a question for the game, not a failure, unless the addon asks for "strict".
 function findProblems(index, declares, cfg) {
   const known = new Set(Array.isArray(cfg.known) ? cfg.known : []);
+  for (const name of measuredNames(index.flavor)) known.add(name);
   const exclude = ['libs'].concat(Array.isArray(cfg.exclude) ? cfg.exclude.map((s) => String(s).toLowerCase()) : []);
   const found = new Map();
   for (const [rel, file] of Object.entries(declares.sources)) {
@@ -238,7 +251,7 @@ function findProblems(index, declares, cfg) {
       const id = `${use.kind}|${use.name}`;
       const seen = found.get(id);
       if (seen) seen.count++;
-      else found.set(id, { name: use.name, kind: use.kind, why, where: `${rel}:${use.line}`, count: 1 });
+      else found.set(id, { name: use.name, kind: use.kind, why, where: `${rel}:${use.line}`, count: 1, soft: use.kind === 'global' && why === WHY[0] && cfg.strict !== true });
     }
   }
   return [...found.values()];
@@ -253,6 +266,7 @@ function apiGate(ctx, name) {
   const sourceRoot = ctx.sourceRoot || ctx.root;
   const declares = addonDeclares(ctx.root, path.join(ctx.root, name));
   const lines = [];
+  const asks = [];
   const checked = [];
   const missing = [];
   for (const flavor of flavors) {
@@ -261,7 +275,8 @@ function apiGate(ctx, name) {
     checked.push(`${flavor} ${index.build}`);
     for (const p of findProblems(index, declares, cfg)) {
       const more = p.count > 1 ? ` (+${p.count - 1} more)` : '';
-      lines.push(`[API ${flavor}] ${p.where} ${SHOWN[p.kind](p.name)}: ${p.why}${more}`);
+      if (p.soft) asks.push(`[API? ${flavor}] ${p.where} ${SHOWN[p.kind](p.name)}: not in the UI source, which doesn't list every engine function${more}`);
+      else lines.push(`[API ${flavor}] ${p.where} ${SHOWN[p.kind](p.name)}: ${p.why}${more}`);
     }
   }
   if (checked.length === 0) {
@@ -271,9 +286,13 @@ function apiGate(ctx, name) {
       ? `no UI source for ${f}: git clone --depth 1 --branch ${FLAVOR_BRANCH[f]} https://github.com/Gethe/wow-ui-source.git "${dir}"`
       : `no UI source branch known for ${f || 'this addon (no "flavor" in addons.json)'}`);
   }
-  if (lines.length === 0) return done('ok', `every Blizzard name used is in the UI source (${checked.join(', ')})`);
-  lines.push('Not found is not proof it is gone: /dump the name in game. If it exists, list it under "api": { "known": [...] } for this addon in addons.json.');
-  return done('fail', `${lines.length - 1} name(s) not found in the UI source (${checked.join(', ')})`, lines);
+  const HOW = '/dump the name in game. If it prints a function, list it under "api": { "known": [...] } for this addon in addons.json; if it prints nil, it is a typo or another client\'s API.';
+  if (asks.length) asks.push(`To confirm: ${HOW}`);
+  const confirm = asks.length ? `; ${asks.length - 1} global(s) to confirm in game` : '';
+  if (lines.length === 0) return done('ok', `every Blizzard name checked is in the UI source (${checked.join(', ')})${confirm}`, asks);
+  const count = lines.length;
+  if (!asks.length) lines.push(`Not found is not proof it is gone: ${HOW}`);
+  return done('fail', `${count} name(s) not found in the UI source (${checked.join(', ')})${confirm}`, lines.concat(asks));
 }
 
 module.exports = { apiGate, sourceDir, buildIndex, loadIndex, findProblems, addonDeclares, bitOf, FLAVOR_BRANCH, LIVE, SHIM, OTHER };

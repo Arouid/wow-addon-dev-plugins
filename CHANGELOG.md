@@ -4,6 +4,17 @@ Each plugin's `version` in `plugins/<plugin>/.claude-plugin/plugin.json` goes up
 release: Claude Code files an installed plugin by its version, so an update that keeps the same
 number may never reach people who already installed it.
 
+## wow-addon-dev 0.5.28 - 2026-12-11 (Finess's copy)
+
+- `api` check: a global function the UI source never mentions is now a question (`[API?]`, the
+  check stays green), not a failure: `GetMacroIndexByName` was reported missing and a `/dump` on
+  Forever 71346 showed it exists, defined by the engine with no doc. `"api": { "strict": true }`
+  brings the failure back. A method, a `C_` function, an event or a template that isn't found, a
+  shim and another client's API still fail.
+- `scripts/data/measured-globals.json`: names seen in game that the source lacks, each with the
+  build, the date and how it was seen. The check counts them as present. First entry:
+  `GetMacroIndexByName` (Forever).
+
 ## wow-addon-dev 0.5.27 - 2026-12-11 (Finess's copy)
 
 - `check`: a sixth check, `api`. Every Blizzard name an addon calls (global functions, methods,

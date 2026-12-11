@@ -82,8 +82,12 @@ accepts `//`, `goto` and bitwise operators, which the game rejects.
 The `api` check reads text, not the running game. It stays quiet about a name the file tests
 for before using it (`if C_X and C_X.Func then`), a name the addon defines itself, a method of a
 library fetched through `LibStub`, and an event registered through a wrapper named `...Safe`. It
-can't know names the engine defines when no Lua file and no generated doc mentions them: for a
-"not found", `/dump Name` in game first, and add it to `api.known` only when it exists there (with
+can't know names the engine defines when no Lua file and no generated doc mentions them. So a
+global function the source never mentions is listed as `[API?]`, a question that doesn't fail the
+check (`"api": { "strict": true }` makes it fail); the other findings (a method, a `C_` function,
+an event, a template, a shim, another client's API) do fail. Names already seen in game are kept,
+with build and date, in the plugin's `scripts/data/measured-globals.json` and count as present. For
+a "not found", `/dump Name` in game first, and add it to `api.known` only when it exists there (with
 the user's go, like any edit of `addons.json` that turns a failure off).
 
 `check.js --negative` proves the checks rather than the code: it needs a green run, then plants
