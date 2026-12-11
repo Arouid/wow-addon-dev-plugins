@@ -4,6 +4,21 @@ Each plugin's `version` in `plugins/<plugin>/.claude-plugin/plugin.json` goes up
 release: Claude Code files an installed plugin by its version, so an update that keeps the same
 number may never reach people who already installed it.
 
+## wow-addon-dev 0.5.27 - 2026-12-11 (Finess's copy)
+
+- `check`: a sixth check, `api`. Every Blizzard name an addon calls (global functions, methods,
+  `C_` functions, `Enum` tables, literal events and frame templates) is looked up in the UI source
+  clone of the client the addon targets. Three reasons to fail: not found, only in a
+  `Blizzard_Deprecated*` shim, only in folders that client doesn't load. Names the file tests for
+  first, the addon's own names and `LibStub` libraries are left alone; `"api": { "known": [...] }`
+  records names confirmed in game, since the source can't prove an engine name is gone. Skipped,
+  with the clone command, without the clone. No Lua needed; the index is cached next to the clone.
+- `check --negative`: plants one known break per check on a temp copy of the workspace and demands
+  that each check turns red (`[CAUGHT]`, `[ESCAPED]`, `[UNPROVEN]` for a skipped check).
+- `toc` check: a file the `.toc` lists that isn't in the folder now fails (compared without case).
+- The idea of both additions comes from the gates of toresoysal/wow-forever-addon-creator (MIT),
+  rebuilt here from scratch on the UI source clone instead of a hand-kept list.
+
 ## wow-addon-dev 0.5.25 - 2026-12-10 (Finess's copy)
 
 - `forever-techniques`: the first study run's findings (`references/study-2026-12-10.md`, own-words

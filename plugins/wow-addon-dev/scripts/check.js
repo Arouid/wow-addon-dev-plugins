@@ -2,7 +2,10 @@
 'use strict';
 // Runs the checks on the workspace's addons: syntax (Lua 5.1), toc, size, locale, then the tests.
 //
-//   node check.js [addon ...] [--root <workspace>] [--only syntax,toc,size,locale,tests]
+//   node check.js [addon ...] [--root <workspace>] [--only syntax,toc,size,locale,api,tests] [--negative]
+//
+// --negative proves the checks themselves: on a throwaway copy, it plants one known break per
+// check and demands that the check turns red (lib/negative.js). Exit code 1 if a break escapes.
 //
 // With no addon named, checks every addon marked "active" in addons.json. Exit code 0 = every
 // check passed or was skipped, 1 = a check failed or the input was wrong. Never 0 on an input it
@@ -13,12 +16,13 @@ const path = require('path');
 const { findLua, makeScratch } = require('./lib/lua');
 const { loadWorkspace, undeclaredAddons, selectAddons } = require('./lib/workspace');
 const { ADDON_GATES, testsGate } = require('./lib/gates');
+const { negativeRun } = require('./lib/negative');
 
-const ALL = ['syntax', 'toc', 'size', 'locale', 'tests'];
-const USAGE = 'Usage: check.js [addon ...] [--root <workspace>] [--only syntax,toc,size,locale,tests]';
+const ALL = ['syntax', 'toc', 'size', 'locale', 'api', 'tests'];
+const USAGE = 'Usage: check.js [addon ...] [--root <workspace>] [--only syntax,toc,size,locale,api,tests] [--negative]';
 
 function parseArgs(argv) {
-  const opts = { names: [], root: process.cwd(), only: ALL };
+  const opts = { names: [], root: process.cwd(), only: ALL, negative: false };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--root' || a === '--only') {
@@ -26,6 +30,8 @@ function parseArgs(argv) {
       if (!v || v.startsWith('--')) throw new Error(`${a} needs a value. ${USAGE}`);
       if (a === '--root') opts.root = path.resolve(v);
       else opts.only = v.split(',').map((s) => s.trim()).filter(Boolean);
+    } else if (a === '--negative') {
+      opts.negative = true;
     } else if (a.startsWith('--')) {
       throw new Error(`Unknown option ${a}. ${USAGE}`);
     } else {
@@ -61,28 +67,60 @@ function run(opts) {
     results.push(r);
     printResult(out, r);
   }
-  const needsLua = opts.only.some((g) => g !== 'toc');
+  const needsLua = opts.only.some((g) => g !== 'toc' && g !== 'api');
   const lua = needsLua ? findLua(opts.root) : null;
   if (lua) out.push(`Lua: ${lua.exe} (${lua.version})`);
   const scratch = makeScratch();
+  const base = new Map();
   try {
     const ctx = { root: opts.root, ws, lua, scratch };
     for (const name of names) {
-      out.push('', `== ${name} ==`);
-      for (const r of checkAddon(ctx, name, opts.only)) results.push(r), printResult(out, r);
+      if (!opts.negative) out.push('', `== ${name} ==`);
+      for (const r of checkAddon(ctx, name, opts.only)) {
+        results.push(r);
+        base.set(`${name}|${r.gate}`, r);
+        if (!opts.negative) printResult(out, r);
+      }
     }
     if (opts.only.includes('tests')) {
-      out.push('', '== tests ==');
+      if (!opts.negative) out.push('', '== tests ==');
       const r = testsGate(ctx);
       results.push(r);
-      printResult(out, r);
+      base.set('|tests', r);
+      if (!opts.negative) printResult(out, r);
     }
+    const failed = results.filter((r) => r.status === 'fail').length;
+    if (opts.negative) return negativeReport(out, failed, () => negativeRun(ctx, names, opts.only, base));
+    out.push('', failed ? `${failed} check(s) failed. Fix what's listed above and run the checks again.` : 'All checks passed.');
+    return { code: failed ? 1 : 0, text: out.join('\n') };
   } finally {
     scratch.dispose();
   }
-  const failed = results.filter((r) => r.status === 'fail').length;
-  out.push('', failed ? `${failed} check(s) failed. Fix what's listed above and run the checks again.` : 'All checks passed.');
-  return { code: failed ? 1 : 0, text: out.join('\n') };
+}
+
+const VERDICT = { caught: '[CAUGHT]  ', escaped: '[ESCAPED] ', unproven: '[UNPROVEN]' };
+
+// A planted break only proves something on checks that were green to begin with.
+function negativeReport(out, failed, runTrials) {
+  if (failed) {
+    out.push('', `${failed} check(s) already fail: negative mode needs a green run to start from. Run the checks without --negative and fix them first.`);
+    return { code: 1, text: out.join('\n') };
+  }
+  const rows = runTrials();
+  let group;
+  for (const row of rows) {
+    const title = row.addon || 'tests';
+    if (title !== group) out.push('', `== ${title}: planted breaks ==`);
+    group = title;
+    out.push(`  ${VERDICT[row.verdict]} ${row.gate.padEnd(7)} ${row.what}`);
+  }
+  const count = (v) => rows.filter((r) => r.verdict === v).length;
+  const escaped = count('escaped');
+  const unproven = count('unproven');
+  out.push('', escaped
+    ? `${escaped} planted break(s) ESCAPED: that check passes on broken code, so its green means nothing until it is fixed.`
+    : `${count('caught')} planted break(s) caught.` + (unproven ? ` ${unproven} check(s) unproven: skipped checks protect nothing.` : ''));
+  return { code: escaped ? 1 : 0, text: out.join('\n') };
 }
 
 function main(argv) {
