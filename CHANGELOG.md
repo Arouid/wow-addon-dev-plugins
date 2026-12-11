@@ -4,6 +4,13 @@ Each plugin's `version` in `plugins/<plugin>/.claude-plugin/plugin.json` goes up
 release: Claude Code files an installed plugin by its version, so an update that keeps the same
 number may never reach people who already installed it.
 
+## wow-addon-dev 0.5.36 - 2026-12-11 (Finess's copy)
+
+- `forever-techniques`, `character-and-progress-apis.md` and section 18: showing a hidden stat
+  through `SetFormattedText` was seen in game (build 71346, a solo fight in the open world, one
+  screenshot): 27 secret numbers passed as `%d`, `%+d` and `%.1f` arguments in one call were
+  drawn. A probe line is still to be read. New: a layout note, three values to a row.
+
 ## wow-addon-dev 0.5.35 - 2026-12-11 (Finess's copy)
 
 - `forever-techniques`, `character-and-progress-apis.md` and section 18: a second run in game
