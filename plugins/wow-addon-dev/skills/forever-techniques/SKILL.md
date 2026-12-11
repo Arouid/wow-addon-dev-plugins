@@ -314,6 +314,7 @@ file of each; read the original there. The headlines:
   listed debuff is present (AND logic, engine-side).
 - **Secret sinks and never-secret signals**: which setters take secrets, which values never turn secret.
 - **Threat is readable on Forever**; UnitIsUnit under identity restriction; the 12.1 script watchdog.
+- 10.1.1 was read in depth in December 2026: section 16.
 
 ## 7. Learned from other installed addons
 
@@ -485,3 +486,33 @@ duration object, cast pushback steps, `UNIT_COMBAT` result words (RESIST, IMMUNE
 true), incoming-summon status per player, handing an item over with the secure `target` action,
 where tooltips turn secret, what a secret string allows, and a taint-hunting method. All of it is
 **reported** or **declared** until seen in game.
+
+## 16. EllesmereUI 10.1.1 in depth (December 2026)
+
+EllesmereUI 10.1.1 (all rights reserved; own-words notes, 2026-12-11) read module by module. It
+updates section 6 (written from 9.4). All of it is **reported**, **code only** or **declared** until
+seen in game. Three files:
+
+- `references/ellesmereui-secrets.md`: the 10.1.1 rules of engine aura containers (the creation
+  window, "mine" is the `PLAYER` filter token and not the candidate field, the identity gate, lending
+  to nameplates, the group header that creates a container per member); **two stack gates with no
+  Lua comparison** (the game counts through a rule formatter and a mask; or a one-unit status bar
+  fed from Lua, which also gives "health below X" and "time left below X"); channel bars that
+  stick; power max secret on units you don't control; **no pandemic window on Forever**; threat
+  secret on nameplate tokens; the contradictions still to measure.
+- `references/ellesmereui-taint.md`: the rules for touching Blizzard frames, each with its
+  incident: hooks inside secure pipelines only schedule, ScrollBox first layout, menu callbacks,
+  read-back taint, widget trees, chat edit boxes and `FCF_` functions, bag buttons made in combat;
+  **Edit Mode's `...Base` methods**; the click gate on secure unit buttons and the `useOnKeyDown`
+  attribute; the write window at combat start; **chat is secret in dungeon and raid maps**.
+- `references/ellesmereui-framework.md`: the keyed combat queue, the CPU budget against the script
+  watchdog, who the profiler bills, saved data / profiles / import / migrations, its layout editor's
+  position model, how its action bar paging and key routing work, calls it makes with no click, and
+  **its public APIs for other addons** (skin, movers, options page, and
+  `GetCDMIconsForSpell` to know its Cooldown Manager already shows a spell).
+
+Corrections this brought to earlier sections: the identity gate is at
+`Blizzard_AuraContainerUtil.lua:52-104` on 71346 (section 1 says 51-86); stack counts are plain in
+the open world and hidden in instances (section 6 said secret everywhere); "threat is readable"
+holds through `"target"`, not on nameplate tokens (section 6); nameplate range may be capped at 45,
+not 60 (section 2); the Cooldown Manager's pandemic edge never fires on Forever (section 8).

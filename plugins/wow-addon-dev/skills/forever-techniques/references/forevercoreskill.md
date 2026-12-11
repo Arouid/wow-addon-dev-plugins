@@ -6,6 +6,10 @@ so nothing here is copied: each entry is OUR summary of an idea, with the file t
 author's own explanation. Status per the catalog: these are **reported** (the author's field notes)
 until we see them ourselves. Credits the author gives are kept.
 
+**Updated by the December 2026 read of 10.1.1**: `ellesmereui-secrets.md`, `ellesmereui-taint.md`,
+`ellesmereui-framework.md`. Where they differ from this file (container creation in combat, stack
+counts in the open world, threat on nameplate tokens), the newer files say what changed.
+
 ## Showing what Lua can't read
 
 | Idea | Summary | Where |

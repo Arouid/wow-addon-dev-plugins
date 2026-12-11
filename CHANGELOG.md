@@ -4,6 +4,19 @@ Each plugin's `version` in `plugins/<plugin>/.claude-plugin/plugin.json` goes up
 release: Claude Code files an installed plugin by its version, so an update that keeps the same
 number may never reach people who already installed it.
 
+## wow-addon-dev 0.5.30 - 2026-12-11 (Finess's copy)
+
+- `forever-techniques`: three reference files from a module-by-module read of EllesmereUI 10.1.1
+  (own-words notes; its license reserves all rights, no code copied), indexed in a new section 16
+  of the skill: `ellesmereui-secrets.md` (engine aura container rules, two stack gates with no Lua
+  comparison, channel bars, what is secret where), `ellesmereui-taint.md` (rules for touching
+  Blizzard frames with the incident behind each, Edit Mode's `...Base` methods, the click gate on
+  secure unit buttons, chat secrecy in dungeon and raid maps) and `ellesmereui-framework.md`
+  (combat queue, CPU budget, saved data and import, action bar paging model, its public APIs for
+  other addons). Everything is reported, code only or declared: nothing seen in game.
+- `cooldown-manager.md` corrected: on Forever the pandemic edge never fires (checked in Blizzard's
+  code at 71346).
+
 ## wow-addon-dev 0.5.29 - 2026-12-11 (Finess's copy)
 
 - `check`: the `api` check reads a second source when it is there, the lists the game client
