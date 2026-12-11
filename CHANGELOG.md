@@ -4,6 +4,16 @@ Each plugin's `version` in `plugins/<plugin>/.claude-plugin/plugin.json` goes up
 release: Claude Code files an installed plugin by its version, so an update that keeps the same
 number may never reach people who already installed it.
 
+## wow-addon-dev 0.5.37 - 2026-12-11 (Finess's copy)
+
+- `forever-techniques`, `character-and-progress-apis.md` and section 18: two probe lines read
+  from the game (build 71346, open world, solo). A font string takes a secret made with
+  `secretwrap` as a `%.1f` and as a `%d` argument of `SetFormattedText`. At the start of a fight
+  `PLAYER_REGEN_DISABLED` comes before the restriction's announcement, and a character's stats
+  still read plain at both; at the end the "Inactive" event comes before `PLAYER_REGEN_ENABLED`.
+  One stat event fired in a whole short fight. `C_TradeSkillUI` is 0/0 again at the start of a
+  new session.
+
 ## wow-addon-dev 0.5.36 - 2026-12-11 (Finess's copy)
 
 - `forever-techniques`, `character-and-progress-apis.md` and section 18: showing a hidden stat
