@@ -15,7 +15,7 @@ author's own account. **reported** = the author's field note, **code only** = th
 | **Zero cost unless enabled** | An acceptance rule of the project: a feature that is off registers no event, hooks nothing, runs no ticker; everything is built on first enable. New settings default off. | `.github/CONTRIBUTING.md` |
 | **Cheap aura events** | Unit events registered per pair of units; the `UNIT_AURA` payload is inspected before any re-read (an added spell you track, a removed instance you recorded); work is merged into one pass on the next frame; a full re-read on `ADDON_RESTRICTION_STATE_CHANGED`. Scans recover one unit per frame. | `EUI_AuraBuffReminders_Auras.lua` |
 | **Change guards** | Every write to an engine-owned widget is skipped when the value is unchanged (an unguarded re-queue once produced an error storm). | AuraKit |
-| **No division without a check** | Forever's Lua raises an error on division by zero where retail returns NaN quietly. (Not confirmed by us: a plain `1 / 0` was quiet on build 71346 on 2026-12-11, `measured-2026-12-11.md`. The check still keeps an infinite size out of a layout.) | `EllesmereUI_PixelPerfect.lua` |
+| **No division without a check** | Forever's Lua raises an error on division by zero where retail returns NaN quietly. (Not confirmed by us: a plain `1 / 0` and a `1 % 0` were quiet on build 71346 on 2026-12-11, `measured-2026-12-11.md`. The check still keeps an infinite size out of a layout.) | `EllesmereUI_PixelPerfect.lua` |
 | **Events that may not exist** | Guard a registration with `C_EventUtils.IsEventValid` (**declared**). | `EllesmereUI_Visibility.lua` |
 
 ## Loading and combat windows

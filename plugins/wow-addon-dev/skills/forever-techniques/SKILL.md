@@ -532,7 +532,8 @@ holds our own measurements (one character, solo, in and out of combat; no instan
 - **Every read-back is sealed** (status bar value and fill geometry, font string text and widths,
   alpha, desaturation): the routes closed on Retail are closed here.
 - Seen working: `SetAlpha` from a secret, the health curve into an alpha, an aura container slot in
-  a fight, and the one-unit status bar gate of section 16 on hidden whole numbers.
+  a fight, the one-unit status bar gate of section 16 on hidden whole numbers, and "under N seconds
+  left" drawn by `duration:EvaluateRemainingDuration(curve)` into an alpha.
 
 This moves to **measured** (open world): the gate of section 16, the 1283885 reference of section
 15, and "aura lists raise in a fight". A plain `1 / 0` did not raise, against the note in
