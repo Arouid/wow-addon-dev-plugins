@@ -43,9 +43,10 @@ rested experience, data not loaded yet). Show a mark for each, not `0` and not a
     the call, guarded: only the `text` argument of `SetFormattedText` is declared. Seen
     2026-12-11 in a solo fight in the open world (one screenshot of a character window): 27 secret
     stats passed to ONE `SetFormattedText` call as `%d`, `%+d` and `%.1f` arguments were drawn as
-    numbers. Measured the same night, out of combat: a font string took a secret made with
-    `secretwrap` as a `%.1f` and as a `%d` argument. Keep the guard and a fallback all the same,
-    since Blizzard can close it in a hotfix.
+    numbers. Measured the same night: out of combat a font string took a secret made with
+    `secretwrap` as a `%.1f` and as a `%d` argument, and during a solo fight it took each of the
+    21 secret stats on its own and all 21 in one call (a probe run twice, in two fights). Keep
+    the guard and a fallback all the same, since Blizzard can close it in a hotfix.
     Do no Lua work on the value (no sum, comparison, colour or sort), anchor nothing to that
     text, read nothing back. Layout: a live number with its remembered twin beside it is long;
     plan three values to a row, since the text's width can't be measured once it holds a secret.
@@ -162,8 +163,8 @@ rested experience, data not loaded yet). Show a mark for each, not `0` and not a
 `ITEM_DATA_LOAD_RESULT`. Ask `C_EventUtils.IsEventValid(name)` first. Not `CHAT_MSG_SKILL`: its
 text can be secret. `ITEM_DATA_LOAD_RESULT` fires for every addon's item loads: throttle.
 
-For the stats (all in the docs of this build, none restricted; measured 2026-12-11: one short
-solo fight fired a single `UNIT_ATTACK_POWER`, a fight with procs and buffs is unmeasured, so
+For the stats (all in the docs of this build, none restricted; measured 2026-12-11: two short
+solo fights fired one and two stat events, a fight with procs and buffs is unmeasured, so
 throttle): `UNIT_STATS`, `UNIT_ATTACK_POWER`, `UNIT_RANGED_ATTACK_POWER`,
 `UNIT_RESISTANCES`, `UNIT_DEFENSE`, `UNIT_SPELL_HASTE`, `UNIT_MAXHEALTH`, `UNIT_MAXPOWER` (unit
 events), `COMBAT_RATING_UPDATE`, `SPELL_POWER_CHANGED`, `PLAYER_DAMAGE_DONE_MODS`. While
@@ -171,7 +172,8 @@ events), `COMBAT_RATING_UPDATE`, `SPELL_POWER_CHANGED`, `PLAYER_DAMAGE_DONE_MODS
 
 The start of a fight is announced twice: `PLAYER_REGEN_DISABLED`, and
 `ADDON_RESTRICTION_STATE_CHANGED(type, state)`, declared to fire before a restriction is enforced
-(state "Activating"). Measured 2026-12-11 in one solo fight in the open world:
+(state "Activating"). Measured 2026-12-11 in two solo fights in the open world, the same both
+times:
 `PLAYER_REGEN_DISABLED` came first, then the restriction event (combat, Activating); at both,
 `C_Secrets.ShouldUnitStatsBeSecret()` was still false and the stats read plain, so either is the
 moment for a last plain read. No event came for the "Active" state. At the end the "Inactive"
@@ -182,11 +184,9 @@ the fight.
 
 ## Still to measure in game
 
-A probe line taken during a fight confirming that `SetFormattedText` takes a secret stat as a
-printf argument (seen once on screen, measured with a secret of our own); the order of the two
-announcements in more than one fight; how often the stat events fire in a fight with procs and
-buffs; the same reads in a dungeon and a battleground (in a solo fight in the open world
-identity, gear, talents, professions, skills and Legacy read exactly as out of combat); whether
-the completed count of `GetCategoryNumAchievements` is the account's or the character's; whether
-`GetCategoryList` holds only Legacy challenges; whether a folded skill header drops its lines
-from the count.
+How often the stat events fire in a fight with procs and buffs, and whether a number drawn live
+then differs from the remembered one; the same reads in a dungeon and a battleground (in a solo
+fight in the open world identity, gear, talents, professions, skills and Legacy read exactly as
+out of combat); whether the completed count of `GetCategoryNumAchievements` is the account's or
+the character's; whether `GetCategoryList` holds only Legacy challenges; whether a folded skill
+header drops its lines from the count.
