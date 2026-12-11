@@ -4,6 +4,16 @@ Each plugin's `version` in `plugins/<plugin>/.claude-plugin/plugin.json` goes up
 release: Claude Code files an installed plugin by its version, so an update that keeps the same
 number may never reach people who already installed it.
 
+## wow-addon-dev 0.5.34 - 2026-12-11 (Finess's copy)
+
+- `forever-techniques`, `character-and-progress-apis.md` and section 18: the first measurements
+  (build 71346, one run, open world, out of combat). A character's own stats are plain there;
+  `GetProfessions()` hands back seven values with First Aid third; `C_TradeSkillUI` answers 0/0
+  with no profession window open; the Classic talent and skill globals are nil; the realm reads
+  are still empty; `GetAverageItemLevel()` hands back three values. New: an item ID alone is not
+  an item (a slot answered an ID with no link and no icon), with the two slots Blizzard's own
+  panel leaves out. A fight, a dungeon and a battleground stay unmeasured.
+
 ## wow-addon-dev 0.5.33 - 2026-12-11 (Finess's copy)
 
 - `forever-techniques`: new reference `character-and-progress-apis.md` and section 18, what the UI
