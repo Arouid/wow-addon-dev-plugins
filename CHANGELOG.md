@@ -4,6 +4,19 @@ Each plugin's `version` in `plugins/<plugin>/.claude-plugin/plugin.json` goes up
 release: Claude Code files an installed plugin by its version, so an update that keeps the same
 number may never reach people who already installed it.
 
+## wow-addon-dev 0.5.29 - 2026-12-11 (Finess's copy)
+
+- `check`: the `api` check reads a second source when it is there, the lists the game client
+  itself dumped (a clone of Ketho/BlizzardInterfaceResources in
+  `Documentation/BlizzardInterfaceResources-<branch>`): global functions, events, frames, templates
+  and widget methods the engine defines and no Lua file mentions. The summary says `+ client
+  lists`. Lists from the same build as the UI source turn an unlisted global from a question into
+  a failure; lists from another build only vouch for what they hold. Without the clone, the
+  `[API?]` lines print the command to get it.
+- `patch-diff --next`: previews the next patch by comparing live with the test-realm branch
+  (`forever_ptr`, `ptr`, `classic_ptr`, `classic_era_ptr`) when it carries a higher build. Marks
+  nothing.
+
 ## wow-addon-dev 0.5.28 - 2026-12-11 (Finess's copy)
 
 - `api` check: a global function the UI source never mentions is now a question (`[API?]`, the

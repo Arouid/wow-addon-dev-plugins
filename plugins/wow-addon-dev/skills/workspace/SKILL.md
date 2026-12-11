@@ -87,6 +87,12 @@ global function the source never mentions is listed as `[API?]`, a question that
 check (`"api": { "strict": true }` makes it fail); the other findings (a method, a `C_` function,
 an event, a template, a shim, another client's API) do fail. Names already seen in game are kept,
 with build and date, in the plugin's `scripts/data/measured-globals.json` and count as present. For
+engine names in bulk, clone the lists the client itself dumped (Ketho's BlizzardInterfaceResources,
+the branch of the same name) into `Documentation/BlizzardInterfaceResources-<branch>`: the check
+then reads its global functions, events, frames, templates and widget methods too, and says so
+(`+ client lists`). When those lists are from the same build as the UI source, a global in neither
+fails outright; from another build, it stays a question, since the function may be newer than the
+list. For
 a "not found", `/dump Name` in game first, and add it to `api.known` only when it exists there (with
 the user's go, like any edit of `addons.json` that turns a failure off).
 
@@ -196,7 +202,9 @@ down what you saw and when, so the next session doesn't re-learn it.
 After a patch, `/wow-addon-dev:patch-diff` diffs that same clone between the last build you
 reviewed and the latest one, and lists every changed symbol your addons use. Its mark is a local
 git tag in the clone, `wow-addon-dev/reviewed-<branch>`, moved by `--mark` once you've read the
-report. For Forever, the
+report. `--next` looks the other way: it compares live with the test-realm branch (`forever_ptr`
+for Forever, `ptr` for retail) when that one carries a higher build, so you see what the next patch
+changes for your addons before it ships. It marks nothing. For Forever, the
 `wow-forever-api` skill holds what's been measured so far.
 
 ## Habits that saved releases

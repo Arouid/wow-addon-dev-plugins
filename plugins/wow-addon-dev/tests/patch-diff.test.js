@@ -117,3 +117,33 @@ test('end to end: fetch, report what touches the addon, --mark, then nothing new
   assert.equal(r.code, 0, r.out);
   assert.match(r.out, /Nothing new in the UI: 1\.60\.1\.2/);
 });
+
+test('--next: previews the test-realm branch against live, and says so when there is none or it is not ahead', needsBoth, () => {
+  const root = fixture();
+  Object.assign(process.env, GIT_ENV);
+  const clone = path.join(root, 'Documentation', 'wow-ui-source-forever');
+  const origin = git(clone, 'remote', 'get-url', 'origin');
+  let r = run(['--root', root, '--next']);
+  assert.equal(r.code, 1);
+  assert.match(r.out, /Couldn't fetch origin\/forever_ptr/);
+
+  git(origin, 'checkout', '-q', '-b', 'forever_ptr');
+  r = run(['--root', root, '--next']);
+  assert.equal(r.code, 0, r.out);
+  assert.match(r.out, /live is 1\.60\.1\.2, the test realm \(forever_ptr\) is 1\.60\.1\.2/);
+  assert.match(r.out, /not ahead of live/);
+
+  write(origin, 'version.txt', '1.60.2.5\n');
+  write(origin, 'Interface/AddOns/Blizzard_Thing/Thing.lua', 'THING_LIMIT = 20;\n');
+  git(origin, 'commit', '-q', '-am', 'test realm build');
+  const head = git(clone, 'rev-parse', 'HEAD');
+  r = run(['--root', root, '--next']);
+  assert.equal(r.code, 0, r.out);
+  assert.match(r.out, /the test realm \(forever_ptr\) is 1\.60\.2\.5/);
+  assert.match(r.out, /global set\s+THING_LIMIT\s+\(10;\s+->\s+20;\)/);
+  assert.match(r.out, /A preview only/);
+  assert.equal(git(clone, 'rev-parse', 'HEAD'), head, 'the clone itself is not moved');
+  assert.equal(git(clone, 'tag'), '', 'nothing is marked as read');
+
+  assert.equal(run(['--root', root, '--next', '--mark']).code, 1);
+});

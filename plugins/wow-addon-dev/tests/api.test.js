@@ -183,6 +183,43 @@ test('api: a global the source never mentions is a question, not a failure, unle
   assert.equal(api(workspace(code, { api: { known: ['EngineOnly'] } })).out.includes('EngineOnly'), false);
 });
 
+// The client's own lists (a clone of Ketho/BlizzardInterfaceResources), made up here.
+function withLists(root, build) {
+  const dir = 'Documentation/BlizzardInterfaceResources-forever';
+  write(root, `${dir}/README.md`, `GetBuildInfo() => "1.60.1", "${build}", "Nov 24 2026", 16001\n`);
+  write(root, `${dir}/Resources/GlobalAPI.lua`, 'local GlobalAPI = {\n\t"EngineOnly",\n\t"C_Engine.Hidden",\n}\nreturn GlobalAPI\n');
+  write(root, `${dir}/Resources/Events.lua`, 'local Events = {\n\t"ENGINE_EVENT",\n}\n');
+  write(root, `${dir}/Resources/Frames.lua`, 'local Frames = {\n\t"WorldFrame",\n}\n');
+  write(root, `${dir}/Resources/Templates.lua`, 'local Templates = {\n\t["EngineTemplate"] = {type = "Frame"},\n}\n');
+  write(root, `${dir}/Resources/WidgetAPI.lua`, 'local WidgetAPI = {\n\tFrame = {\n\t\t"EngineMethod",\n\t},\n}\n');
+  return root;
+}
+
+test("api: with the client's own lists of the same build, engine names pass and an unlisted global fails", () => {
+  const code = GOOD + [
+    'EngineOnly()', 'C_Engine.Hidden()', 'f:RegisterEvent("ENGINE_EVENT")', 'f:EngineMethod()',
+    'WorldFrame:Show()', 'local g = CreateFrame("Frame", nil, nil, "EngineTemplate")', '',
+  ].join('\n');
+  const bare = api(workspace(code));
+  assert.equal(bare.code, 1, bare.out);
+  assert.match(bare.out, /settle it for good with the client's own list of globals: git clone --depth 1 --branch forever https:\/\/github\.com\/Ketho\/BlizzardInterfaceResources\.git/);
+  const r = api(withLists(workspace(code), '99999'));
+  assert.equal(r.code, 0, r.out);
+  assert.match(r.out, /\[OK\]\s+api\s+every Blizzard name checked is in the UI source \(forever 1\.60\.1\.99999 \+ client lists\)\n/);
+  const typo = api(withLists(workspace(code + 'EngineOnyl()\n'), '99999'));
+  assert.equal(typo.code, 1, typo.out);
+  assert.match(typo.out, /\[API forever\] Hello\/Hello\.lua:\d+ EngineOnyl\(\): not found/);
+  assert.doesNotMatch(typo.out, /to confirm in game|settle it for good/);
+});
+
+test("api: lists from another build still vouch for names, but an unlisted global stays a question", () => {
+  const r = api(withLists(workspace(GOOD + 'EngineOnly()\nNewInThisBuild()\n'), '99000'));
+  assert.equal(r.code, 0, r.out);
+  assert.match(r.out, /\(forever 1\.60\.1\.99999 \+ client lists of 1\.60\.1\.99000\); 1 global\(s\) to confirm in game/);
+  assert.match(r.out, /\[API\? forever\] Hello\/Hello\.lua:\d+ NewInThisBuild\(\): in neither the UI source nor the client's own lists, which are from build 1\.60\.1\.99000, not this one/);
+  assert.doesNotMatch(r.out, /EngineOnly|settle it for good/);
+});
+
 test('measured-globals.json: every entry says on which build, when and how it was seen', () => {
   const data = JSON.parse(fs.readFileSync(path.join(__dirname, '../scripts/data/measured-globals.json'), 'utf8'));
   for (const [flavor, names] of Object.entries(data)) {

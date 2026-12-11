@@ -4,7 +4,11 @@
 // the workspace's addons use it. The report itself comes from scripts/lua/ui_report.lua.
 //
 //   node patch-diff.js [--root <ws>] [--branch <b>] [--source <clone>] [--from <rev>] [--to <rev>]
-//                      [--no-fetch] [--mark]
+//                      [--no-fetch] [--mark] [--next]
+//
+// --next looks ahead instead of back: from the build that is live on <branch> to the one on its
+// test-realm branch (forever_ptr for forever, ptr for live...), which Gethe mirrors before the
+// patch ships. Nothing is marked: it is a preview of what the next patch changes for your addons.
 //
 // The clone lives in Documentation/wow-ui-source-<branch>. A local tag, wow-addon-dev/reviewed-<b>,
 // marks the last revision you read: the report runs from it to origin/<branch>, and --mark (after
@@ -18,10 +22,11 @@ const { findLua, makeScratch, runLua } = require('./lib/lua');
 const { loadWorkspace } = require('./lib/workspace');
 
 const FLAVOR_BRANCH = { retail: 'live', forever: 'forever', classic_era: 'classic_era' };
+const NEXT_BRANCH = { forever: 'forever_ptr', live: 'ptr', classic: 'classic_ptr', classic_era: 'classic_era_ptr' };
 const VALUE_OPTS = ['--root', '--branch', '--source', '--from', '--to'];
 
 function parseArgs(argv) {
-  const opts = { root: process.cwd(), fetch: true, mark: false };
+  const opts = { root: process.cwd(), fetch: true, mark: false, next: false };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (VALUE_OPTS.includes(a)) {
@@ -30,8 +35,10 @@ function parseArgs(argv) {
       opts[a.slice(2)] = v;
     } else if (a === '--no-fetch') opts.fetch = false;
     else if (a === '--mark') opts.mark = true;
+    else if (a === '--next') opts.next = true;
     else throw new Error(`Unknown option ${a}.`);
   }
+  if (opts.next && (opts.mark || opts.from || opts.to)) throw new Error('--next goes with neither --mark, --from nor --to: it compares the live build with the test realm\'s.');
   opts.root = path.resolve(opts.root);
   return opts;
 }
@@ -112,6 +119,35 @@ function report(opts, git, branch, from, to) {
   }
 }
 
+// The look-ahead: origin/<branch> (live) against origin/<test branch>. The clone usually follows
+// one branch only, so the test branch is fetched by name into its own remote ref.
+function previewNext(opts, git, branch) {
+  const next = NEXT_BRANCH[branch];
+  if (!next) throw new Error(`No test-realm branch known for ${branch}: nothing to look ahead to.`);
+  const out = [];
+  if (opts.fetch) {
+    const shallow = git('rev-parse', '--is-shallow-repository').out === 'true' ? ['--depth', '1'] : [];
+    git('fetch', '--quiet', ...shallow, 'origin', branch);
+    if (!git('fetch', '--quiet', ...shallow, 'origin', `+refs/heads/${next}:refs/remotes/origin/${next}`).ok && !revOf(git, `origin/${next}`)) {
+      throw new Error(`Couldn't fetch origin/${next}: Gethe may have no test-realm branch for ${branch} right now.`);
+    }
+  }
+  const from = revOf(git, `origin/${branch}`) ? `origin/${branch}` : 'HEAD';
+  const to = `origin/${next}`;
+  if (!revOf(git, to)) throw new Error(`No origin/${next} in the clone yet: run without --no-fetch once.`);
+  const live = versionOf(git, from);
+  const test = versionOf(git, to);
+  const build = (v) => Number(String(v).split('.').pop()) || 0;
+  out.push(`Looking ahead on ${branch}: live is ${live}, the test realm (${next}) is ${test}.`);
+  if (revOf(git, from) === revOf(git, to) || build(test) <= build(live)) {
+    out.push(`The test realm is not ahead of live: no next patch to preview yet.`, '', IN_GAME);
+    return { code: 0, text: out.join('\n') };
+  }
+  const r = report(opts, git, branch, from, to);
+  out.push(...r.lines, '', IN_GAME, '', 'A preview only: a test-realm build can still change before it ships, and nothing was marked as read.');
+  return { code: r.code, text: out.join('\n') };
+}
+
 function run(opts) {
   const ws = loadWorkspace(opts.root);
   const branch = pickBranch(ws, opts.branch);
@@ -123,6 +159,7 @@ function run(opts) {
     );
   }
   const git = makeGit(opts.source);
+  if (opts.next) return previewNext(opts, git, branch);
   const tag = `wow-addon-dev/reviewed-${branch}`;
   const out = [];
   if (opts.fetch && !(opts.from && opts.to) && !git('fetch', '--quiet', 'origin', branch).ok) {
