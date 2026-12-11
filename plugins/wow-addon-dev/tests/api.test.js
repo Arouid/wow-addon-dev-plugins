@@ -19,6 +19,7 @@ const DOCS = `local Spell = {
 	Name = "Spell", Type = "System", Namespace = "C_Spell",
 	Functions = {
 		{ Name = "GetSpellName", Type = "Function" },
+		{ Name = "GetSpellCharges", Type = "Function", SecretWhenCooldownsRestricted = true, Returns = { { Name = "n", Type = "number" } } },
 	},
 	Events = {
 		{ Name = "SpellsChanged", Type = "Event", LiteralName = "SPELLS_CHANGED" },
@@ -41,8 +42,11 @@ function workspace(code, entry = {}) {
     'local name = C_Spell.GetSpellName(1)',
     'frame:RegisterEvent("SPELLS_CHANGED")',
     'local mana = Enum.PowerType.Mana',
+    'UIPanelWindows = {}',
   ].join('\n'));
-  write(root, `${ui}/Interface/AddOns/Blizzard_Frames/Shared/Frames.xml`, '<Ui><Frame name="BackdropTemplate" virtual="true"/></Ui>');
+  write(root, `${ui}/Interface/AddOns/Blizzard_APIDocumentationGenerated/UnitDocumentation.lua`,
+    'local Unit = { Name = "Unit", Type = "System", Functions = { { Name = "UnitHealth", Type = "Function", SecretReturns = true, Arguments = {} } } };');
+  write(root, `${ui}/Interface/AddOns/Blizzard_Frames/Shared/Frames.xml`, '<Ui><Frame name="BackdropTemplate" virtual="true"/><Frame name="PlayerFrame"/></Ui>');
   write(root, `${ui}/Interface/AddOns/Blizzard_Frames/Classic/Old.lua`, 'local x = GetSpellInfo(1)');
   write(root, `${ui}/Interface/AddOns/Blizzard_DeprecatedChat/Shim.lua`, 'function SendChatMessage(...) end');
   write(root, 'Hello/Hello.toc', '## Interface: 16001\n## Title: Hello\n## SavedVariables: HelloDB\nHello.lua\n');
@@ -215,4 +219,41 @@ test('--negative: a check that cannot see the planted break is reported as ESCAP
   assert.equal(r.code, 1);
   assert.match(r.out, /\[ESCAPED\]\s+api/);
   assert.match(r.out, /1 planted break\(s\) ESCAPED/);
+});
+
+const only = (root, gates, ...more) => run(['--root', root, '--only', gates, ...more]);
+
+test('secret: an operation on a possibly secret result fails, directly or through a local; a tested value passes', () => {
+  const bad = only(workspace(GOOD + [
+    'local pct = UnitHealth("target") / 100',
+    'local hp = UnitHealth("pet")',
+    'if hp < 10 then end',
+    'local n = C_Spell.GetSpellCharges(1) + 1',
+    '',
+  ].join('\n')), 'secret');
+  assert.equal(bad.code, 1);
+  assert.match(bad.out, /Hello\.lua:12 the result of UnitHealth\(\), can be a secret value \(SecretReturns\)/);
+  assert.match(bad.out, /Hello\.lua:14 hp, the result of UnitHealth\(\)/);
+  assert.match(bad.out, /C_Spell\.GetSpellCharges\(\), can be a secret value \(SecretWhenCooldownsRestricted\)/);
+  assert.match(bad.out, /3 place\(s\) to look at/);
+  const good = only(workspace(GOOD + 'local hp = UnitHealth("pet")\nif not issecretvalue(hp) and hp < 10 then end\nbar:SetValue(UnitHealth("pet"))\n'), 'secret');
+  assert.equal(good.code, 0, good.out);
+});
+
+test('taint: writing into a Blizzard table or frame fails; own tables, locals and SlashCmdList pass', () => {
+  const bad = only(workspace(GOOD + 'UIParent.mine = true\nUIPanelWindows["Mine"] = {}\nfunction UIParent:Mine() end\n'), 'taint');
+  assert.equal(bad.code, 1);
+  assert.match(bad.out, /Hello\.lua:12 writes a field of UIParent, which is Blizzard's/);
+  assert.match(bad.out, /Hello\.lua:13 writes a field of UIPanelWindows/);
+  assert.match(bad.out, /Hello\.lua:14 defines a function on UIParent/);
+  const good = only(workspace(GOOD + 'SlashCmdList.HELLO = function() end\nlocal t = { UIParent = 1 }\nf.x = UIParent\nif f == UIParent then end\n'), 'taint');
+  assert.equal(good.code, 0, good.out);
+  assert.equal(only(workspace(GOOD + 'UIParent.mine = true\n', { taint: { known: ['UIParent'] } }), 'taint').code, 0);
+});
+
+test('--negative: the secret and taint checks catch their planted breaks', () => {
+  const r = only(workspace(GOOD), 'secret,taint', '--negative');
+  assert.equal(r.code, 0, r.out);
+  assert.match(r.out, /\[CAUGHT\]\s+secret\s+arithmetic on a health value/);
+  assert.match(r.out, /\[CAUGHT\]\s+taint\s+a field written on Blizzard's UIParent/);
 });

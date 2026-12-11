@@ -11,7 +11,7 @@ const { lex, usesOf } = require('./luascan');
 const { luaFiles } = require('./workspace');
 
 const FLAVOR_BRANCH = { retail: 'live', forever: 'forever', classic_era: 'classic_era' };
-const INDEX_FORMAT = 2;
+const INDEX_FORMAT = 3;
 const LIVE = 1; // seen in code the client loads
 const SHIM = 2; // seen in a Blizzard_Deprecated* addon
 const OTHER = 4; // seen in a folder kept for another client
@@ -80,12 +80,16 @@ function indexLua(index, src, bit, isDocs) {
     if (tok.t === 'name') {
       const a = toks[k + 1];
       const b = toks[k + 2];
+      // Top-level definitions: `Name = ...` and `function Name...` opening a line at column 0.
+      if (tok.bol && op(a, '=')) mark(index.defs, tok.v, bit);
       if (op(prev, '.') || op(prev, ':')) mark(index.members, tok.v, bit);
       else {
         mark(index.globals, tok.v, bit);
         if (op(a, '=')) mark(index.members, tok.v, bit);
       }
       if (op(a, '.') && b && b.t === 'name' && PAIR_BASE.test(tok.v)) mark(index.pairs, `${tok.v}.${b.v}`, bit);
+    } else if (tok.t === 'kw' && tok.v === 'function' && tok.bol && toks[k + 1] && toks[k + 1].t === 'name') {
+      mark(index.defs, toks[k + 1].v, bit);
     } else if (tok.t === 'str') {
       if (/^[A-Z][A-Z0-9_]+$/.test(tok.v)) mark(index.events, tok.v, bit);
       if (!isDocs || !op(prev, '=') || !toks[k - 2]) continue;
@@ -94,17 +98,29 @@ function indexLua(index, src, bit, isDocs) {
       const type = toks[k + 2] && toks[k + 2].v === 'Type' && toks[k + 4] && toks[k + 4].t === 'str' ? toks[k + 4].v : null;
       if (key === 'Namespace') namespace = tok.v;
       else if (key === 'LiteralName') mark(index.events, tok.v, bit);
-      else if (key === 'Name' && type === 'Function') docFunctions.push(tok.v);
+      else if (key === 'Name' && type === 'Function') docFunctions.push({ name: tok.v, secret: secretTag(toks, k + 5) });
       else if (key === 'Name' && type === 'Enumeration') mark(index.pairs, `Enum.${tok.v}`, bit);
       else if (key === 'Name' && type === 'Constants') mark(index.pairs, `Constants.${tok.v}`, bit);
     }
   }
-  for (const name of docFunctions) {
+  for (const { name, secret } of docFunctions) {
     mark(index.members, name, bit);
     if (namespace) mark(index.pairs, `${namespace}.${name}`, bit);
     else mark(index.globals, name, bit);
+    if (!namespace) mark(index.defs, name, bit);
+    if (secret) index.secret[namespace ? `${namespace}.${name}` : name] = secret;
   }
+  if (namespace) mark(index.defs, namespace, bit);
   if (namespace) mark(index.globals, namespace, bit);
+}
+
+// The tag of a documented function saying its returns can be secret values: SecretReturns (always
+// possible) or a SecretWhen... condition. Read from the entry's own lines, before its arguments.
+function secretTag(toks, k) {
+  for (; toks[k] && !['Arguments', 'Returns', 'Name'].includes(toks[k].v); k++) {
+    if (toks[k].t === 'name' && /^Secret(Returns|When\w+)$/.test(toks[k].v) && toks[k + 2] && toks[k + 2].v === 'true') return toks[k].v;
+  }
+  return null;
 }
 
 function indexXml(index, src, bit) {
@@ -117,7 +133,7 @@ function indexXml(index, src, bit) {
 
 function buildIndex(dir, flavor) {
   const { build, key } = sourceKey(dir);
-  const index = { key, build, flavor, globals: {}, members: {}, pairs: {}, events: {}, templates: {} };
+  const index = { key, build, flavor, globals: {}, members: {}, pairs: {}, events: {}, templates: {}, defs: {}, secret: {} };
   const addons = path.join(dir, 'Interface', 'AddOns');
   for (const file of walk(fs.existsSync(addons) ? addons : dir)) {
     const rel = path.relative(addons, file).split(path.sep).join('/');
@@ -260,4 +276,4 @@ function apiGate(ctx, name) {
   return done('fail', `${lines.length - 1} name(s) not found in the UI source (${checked.join(', ')})`, lines);
 }
 
-module.exports = { apiGate, buildIndex, loadIndex, findProblems, addonDeclares, bitOf, FLAVOR_BRANCH, LIVE, SHIM, OTHER };
+module.exports = { apiGate, sourceDir, buildIndex, loadIndex, findProblems, addonDeclares, bitOf, FLAVOR_BRANCH, LIVE, SHIM, OTHER };

@@ -1,6 +1,6 @@
 ---
 description: "Run the addon checks on the workspace: Lua 5.1 syntax (as the game parses it), .toc files (BOM, same Lua files in every .toc), file and function size, missing translations, Blizzard names that aren't in the UI source of the targeted client, and the headless tests in tests/. With --negative, proves the checks themselves by planting one break per check. With no argument, checks every addon marked active in addons.json."
-argument-hint: "[addon ...] [--only syntax,toc,size,locale,api,tests] [--negative]"
+argument-hint: "[addon ...] [--only syntax,toc,size,locale,api,secret,taint,tests] [--negative]"
 allowed-tools: Bash(node:*)
 ---
 
@@ -28,7 +28,12 @@ Then:
    the code. A name only in a `Blizzard_Deprecated` shim gets replaced by what the shim calls. A
    name you can't find anywhere may still exist in the engine: ask the user to `/dump` it in game,
    and add it to `"api": { "known": [...] }` only once it is confirmed there.
-5. After fixing, run the same command again and report the new verdict.
+5. A `secret` or `taint` line is a place to look at, not a verdict. Read the code around it: for
+   `secret`, can that value be secret where this runs (the tag in the line says when), and is it
+   tested or handed to a widget that accepts secrets; for `taint`, does the write land on
+   something Blizzard's secure code reads. Fix real ones; list a deliberate one under that check's
+   `"known"` only with the user's go.
+6. After fixing, run the same command again and report the new verdict.
 
 With `--negative`, the report is about the checks, not the addons: `[CAUGHT]` lines are the
 expected outcome, an `[ESCAPED]` line means that check passes on broken code (say which one and

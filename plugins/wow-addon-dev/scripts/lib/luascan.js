@@ -31,9 +31,10 @@ function lex(src) {
   const n = src.length;
   let i = 0;
   let line = 1;
+  let lineStart = 0;
   while (i < n) {
     const c = src[i];
-    if (c === '\n') { line++; i++; continue; }
+    if (c === '\n') { line++; i++; lineStart = i; continue; }
     if (c === ' ' || c === '\t' || c === '\r') { i++; continue; }
     if (c === '-' && src[i + 1] === '-') {
       const end = src[i + 2] === '[' ? longBracketEnd(src, i + 2) : -1;
@@ -63,7 +64,8 @@ function lex(src) {
       let j = i + 1;
       while (j < n && /[A-Za-z0-9_]/.test(src[j])) j++;
       const v = src.slice(i, j);
-      out.push({ t: KEYWORDS.has(v) ? 'kw' : 'name', v, line });
+      // bol: the token opens a line at column 0, where top-level statements start.
+      out.push({ t: KEYWORDS.has(v) ? 'kw' : 'name', v, line, bol: i === lineStart });
       i = j;
       continue;
     }
@@ -259,4 +261,4 @@ function templateUse(toks, k, uses) {
   }
 }
 
-module.exports = { lex, declarations, usesOf, KEYWORDS };
+module.exports = { lex, declarations, usesOf, is, isCallOpener, KEYWORDS };

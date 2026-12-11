@@ -85,7 +85,28 @@ const PLANTS = {
       return `a call to a method Blizzard doesn't have, in ${rel}`;
     },
   ],
+  secret: [
+    (ctx, name) => {
+      const rel = hazardFile(ctx, name, 'secret');
+      if (!rel) return null;
+      append(ctx, rel, `local ${MARK} = UnitHealth("target") + 1`);
+      return `arithmetic on a health value that can be secret, in ${rel}`;
+    },
+  ],
+  taint: [
+    (ctx, name) => {
+      const rel = hazardFile(ctx, name, 'taint');
+      if (!rel) return null;
+      append(ctx, rel, `UIParent.${MARK} = true`);
+      return `a field written on Blizzard's UIParent, in ${rel}`;
+    },
+  ],
 };
+
+function hazardFile(ctx, name, gate) {
+  const cfg = ctx.ws.addons[name][gate];
+  return firstLua(ctx, name, ['Libs'].concat(cfg && Array.isArray(cfg.exclude) ? cfg.exclude : []));
+}
 
 function plantTest(ctx) {
   const dir = path.join(ctx.root, 'tests');

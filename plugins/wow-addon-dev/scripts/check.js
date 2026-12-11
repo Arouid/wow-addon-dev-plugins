@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 'use strict';
-// Runs the checks on the workspace's addons: syntax (Lua 5.1), toc, size, locale, then the tests.
+// Runs the checks on the workspace's addons: syntax (Lua 5.1), toc, size, locale, api, secret,
+// taint, then the tests.
 //
-//   node check.js [addon ...] [--root <workspace>] [--only syntax,toc,size,locale,api,tests] [--negative]
+//   node check.js [addon ...] [--root <workspace>] [--only syntax,toc,size,locale,api,secret,taint,tests] [--negative]
 //
 // --negative proves the checks themselves: on a throwaway copy, it plants one known break per
 // check and demands that the check turns red (lib/negative.js). Exit code 1 if a break escapes.
@@ -18,8 +19,9 @@ const { loadWorkspace, undeclaredAddons, selectAddons } = require('./lib/workspa
 const { ADDON_GATES, testsGate } = require('./lib/gates');
 const { negativeRun } = require('./lib/negative');
 
-const ALL = ['syntax', 'toc', 'size', 'locale', 'api', 'tests'];
-const USAGE = 'Usage: check.js [addon ...] [--root <workspace>] [--only syntax,toc,size,locale,api,tests] [--negative]';
+const ALL = ['syntax', 'toc', 'size', 'locale', 'api', 'secret', 'taint', 'tests'];
+const NO_LUA = ['toc', 'api', 'secret', 'taint'];
+const USAGE = 'Usage: check.js [addon ...] [--root <workspace>] [--only syntax,toc,size,locale,api,secret,taint,tests] [--negative]';
 
 function parseArgs(argv) {
   const opts = { names: [], root: process.cwd(), only: ALL, negative: false };
@@ -67,7 +69,7 @@ function run(opts) {
     results.push(r);
     printResult(out, r);
   }
-  const needsLua = opts.only.some((g) => g !== 'toc' && g !== 'api');
+  const needsLua = opts.only.some((g) => !NO_LUA.includes(g));
   const lua = needsLua ? findLua(opts.root) : null;
   if (lua) out.push(`Lua: ${lua.exe} (${lua.version})`);
   const scratch = makeScratch();

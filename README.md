@@ -65,7 +65,7 @@ folder, or inside an addon folder (run it one level up, in the folder that holds
 
 ## The checks
 
-`/wow-addon-dev:check` runs six of them on every addon marked active in `addons.json`:
+`/wow-addon-dev:check` runs eight of them on every addon marked active in `addons.json`:
 
 ```
 == Hello ==
@@ -95,9 +95,16 @@ defines without any Lua mentioning them, so a "not found" is something to `/dump
 `"api": { "known": [...] }` in `addons.json` records the ones that turned out to exist. Tests are
 plain Lua files in `tests/` that run without the game.
 
+Two more checks read the code against the same clone. Secret flags arithmetic, a comparison or a
+concatenation on the result of a function the generated docs tag as possibly secret (`UnitHealth`
+and the like): the client throws on those, usually in combat, where you can't see why. Taint flags
+an assignment into a Blizzard global, table or named frame. Both give places to look at, and both
+take `"known": [...]` or `"skip"` in `addons.json`.
+
 `/wow-addon-dev:check --negative` checks the checks: on a throwaway copy of the workspace it plants
 one known break per check (a line Lua 5.1 can't parse, a BOM, a listed file that isn't there, an
-over-long function, an untranslated text, a method Blizzard doesn't have, a failing test) and
+over-long function, an untranslated text, a method Blizzard doesn't have, arithmetic on a secret health value, a field
+written on `UIParent`, a failing test) and
 demands that each check turns red. `[ESCAPED]` means a check stayed green on broken code, and
 `[UNPROVEN]` that it was skipped, so it protects nothing yet.
 

@@ -15,6 +15,10 @@ number may never reach people who already installed it.
   with the clone command, without the clone. No Lua needed; the index is cached next to the clone.
 - `check --negative`: plants one known break per check on a temp copy of the workspace and demands
   that each check turns red (`[CAUGHT]`, `[ESCAPED]`, `[UNPROVEN]` for a skipped check).
+- `check`: two more checks on the same clone. `secret`: an operation on the result of a function
+  the generated docs tag as possibly secret (`SecretReturns`, `SecretWhen...`), unless the file
+  tests the value first. `taint`: an assignment into a Blizzard global, table or named frame.
+  `--negative` plants a break for each.
 - `toc` check: a file the `.toc` lists that isn't in the folder now fails (compared without case).
 - The idea of both additions comes from the gates of toresoysal/wow-forever-addon-creator (MIT),
   rebuilt here from scratch on the UI source clone instead of a hand-kept list.
