@@ -11,7 +11,7 @@ const { lex, usesOf } = require('./luascan');
 const { luaFiles } = require('./workspace');
 
 const FLAVOR_BRANCH = { retail: 'live', forever: 'forever', classic_era: 'classic_era' };
-const INDEX_FORMAT = 3;
+const INDEX_FORMAT = 4;
 const LIVE = 1; // seen in code the client loads
 const SHIM = 2; // seen in a Blizzard_Deprecated* addon
 const OTHER = 4; // seen in a folder kept for another client
@@ -42,6 +42,59 @@ function measuredNames(flavor) {
 function sourceDir(root, flavor) {
   const branch = FLAVOR_BRANCH[flavor];
   return branch ? path.join(root, 'Documentation', `wow-ui-source-${branch}`) : null;
+}
+
+// A second clone, optional: Ketho/BlizzardInterfaceResources, lists dumped from the running client
+// (global functions, frames, events, templates, widget methods). It knows the names the engine
+// defines itself, which the UI source can't show.
+function resourcesDir(root, flavor) {
+  const branch = FLAVOR_BRANCH[flavor];
+  return branch ? path.join(root, 'Documentation', `BlizzardInterfaceResources-${branch}`) : null;
+}
+
+function gitHead(dir) {
+  try {
+    const head = fs.readFileSync(path.join(dir, '.git', 'HEAD'), 'utf8').trim();
+    const ref = /^ref: (.+)$/.exec(head);
+    return ref ? fs.readFileSync(path.join(dir, '.git', ref[1]), 'utf8').trim() : head;
+  } catch {
+    return '';
+  }
+}
+
+// The build the lists were dumped on, as their README states it ('GetBuildInfo() => "1.60.1", "71139", ...').
+function listsBuild(dir) {
+  try {
+    const m = /GetBuildInfo\(\)\s*=>\s*"([\d.]+)",\s*"(\d+)"/.exec(fs.readFileSync(path.join(dir, 'README.md'), 'utf8'));
+    return m ? `${m[1]}.${m[2]}` : '';
+  } catch {
+    return '';
+  }
+}
+
+// Adds the client's own lists to the index. Returns true when the main one, GlobalAPI.lua, was read.
+function indexResources(index, dir) {
+  const strings = (file) => {
+    try {
+      return lex(fs.readFileSync(path.join(dir, 'Resources', file), 'utf8')).filter((t) => t.t === 'str').map((t) => t.v);
+    } catch {
+      return null;
+    }
+  };
+  const api = strings('GlobalAPI.lua');
+  if (!api) return false;
+  for (const name of api) {
+    const dot = name.indexOf('.');
+    if (dot === -1) { mark(index.globals, name, LIVE); mark(index.defs, name, LIVE); continue; }
+    mark(index.pairs, name, LIVE);
+    mark(index.globals, name.slice(0, dot), LIVE);
+    mark(index.members, name.slice(dot + 1), LIVE);
+  }
+  for (const name of strings('Frames.lua') || []) { mark(index.globals, name, LIVE); mark(index.defs, name, LIVE); }
+  for (const name of strings('Events.lua') || []) mark(index.events, name, LIVE);
+  for (const name of strings('Templates.lua') || []) mark(index.templates, name, LIVE);
+  for (const file of ['WidgetAPI.lua', 'ScriptObjectAPI.lua']) for (const name of strings(file) || []) mark(index.members, name, LIVE);
+  return true;
 }
 
 // What identifies the clone's state: its build line and, when readable, its commit.
@@ -141,9 +194,9 @@ function indexXml(index, src, bit) {
   for (const m of src.matchAll(/\bname\s*=\s*"([^"$]+)"/g)) mark(index.templates, m[1], bit);
 }
 
-function buildIndex(dir, flavor) {
+function buildIndex(dir, flavor, resources) {
   const { build, key } = sourceKey(dir);
-  const index = { key, build, flavor, globals: {}, members: {}, pairs: {}, events: {}, templates: {}, defs: {}, secret: {} };
+  const index = { key: `${key}|${resources ? gitHead(resources) : ''}`, build, flavor, engineLists: false, globals: {}, members: {}, pairs: {}, events: {}, templates: {}, defs: {}, secret: {} };
   const addons = path.join(dir, 'Interface', 'AddOns');
   for (const file of walk(fs.existsSync(addons) ? addons : dir)) {
     const rel = path.relative(addons, file).split(path.sep).join('/');
@@ -151,6 +204,10 @@ function buildIndex(dir, flavor) {
     const bit = bitOf(rel, flavor);
     if (/\.xml$/i.test(file)) indexXml(index, src, bit);
     else indexLua(index, src, bit, /^Blizzard_APIDocumentationGenerated\//i.test(rel));
+  }
+  if (resources) {
+    index.engineLists = indexResources(index, resources);
+    if (index.engineLists) index.listsBuild = listsBuild(resources);
   }
   return index;
 }
@@ -160,14 +217,16 @@ function loadIndex(root, flavor) {
   const dir = sourceDir(root, flavor);
   if (!dir || !fs.existsSync(path.join(dir, 'version.txt'))) return null;
   const cache = `${dir}.api-index.json`;
-  const { key } = sourceKey(dir);
+  const res = resourcesDir(root, flavor);
+  const resources = res && fs.existsSync(path.join(res, 'Resources', 'GlobalAPI.lua')) ? res : null;
+  const key = `${sourceKey(dir).key}|${resources ? gitHead(resources) : ''}`;
   try {
     const cached = JSON.parse(fs.readFileSync(cache, 'utf8'));
     if (cached.key === key && cached.flavor === flavor) return cached;
   } catch {
     // no cache yet, or an unreadable one: build it
   }
-  const index = buildIndex(dir, flavor);
+  const index = buildIndex(dir, flavor, resources);
   try {
     fs.writeFileSync(cache, JSON.stringify(index));
   } catch {
@@ -220,7 +279,8 @@ const SHOWN = { global: (n) => `${n}()`, method: (n) => `:${n}()`, pair: (n) => 
 
 // One problem per name: { name, kind, why, where: 'file:line', count, soft }. `soft` marks a
 // global function the source doesn't mention at all: the engine defines some in C with no doc, so
-// that alone is a question for the game, not a failure, unless the addon asks for "strict".
+// that alone is a question for the game, not a failure, unless the addon asks for "strict" or
+// the client's own list of globals (indexResources) is there to settle it.
 function findProblems(index, declares, cfg) {
   const known = new Set(Array.isArray(cfg.known) ? cfg.known : []);
   for (const name of measuredNames(index.flavor)) known.add(name);
@@ -251,7 +311,7 @@ function findProblems(index, declares, cfg) {
       const id = `${use.kind}|${use.name}`;
       const seen = found.get(id);
       if (seen) seen.count++;
-      else found.set(id, { name: use.name, kind: use.kind, why, where: `${rel}:${use.line}`, count: 1, soft: use.kind === 'global' && why === WHY[0] && cfg.strict !== true });
+      else found.set(id, { name: use.name, kind: use.kind, why, where: `${rel}:${use.line}`, count: 1, soft: use.kind === 'global' && why === WHY[0] && cfg.strict !== true && !(index.engineLists && index.listsBuild === index.build) });
     }
   }
   return [...found.values()];
@@ -267,15 +327,21 @@ function apiGate(ctx, name) {
   const declares = addonDeclares(ctx.root, path.join(ctx.root, name));
   const lines = [];
   const asks = [];
+  let lacksLists = null;
   const checked = [];
   const missing = [];
   for (const flavor of flavors) {
     const index = loadIndex(sourceRoot, flavor);
     if (!index) { missing.push(flavor); continue; }
-    checked.push(`${flavor} ${index.build}`);
+    const sameBuild = index.engineLists && index.listsBuild === index.build;
+    checked.push(`${flavor} ${index.build}${index.engineLists ? ` + client lists${sameBuild ? '' : ` of ${index.listsBuild || 'an unknown build'}`}` : ''}`);
+    const where = index.engineLists
+      ? `in neither the UI source nor the client's own lists, which are from ${index.listsBuild ? `build ${index.listsBuild}` : 'an unknown build'}, not this one`
+      : "not in the UI source, which doesn't list every engine function";
+    if (!index.engineLists) lacksLists = resourcesDir(sourceRoot, flavor);
     for (const p of findProblems(index, declares, cfg)) {
       const more = p.count > 1 ? ` (+${p.count - 1} more)` : '';
-      if (p.soft) asks.push(`[API? ${flavor}] ${p.where} ${SHOWN[p.kind](p.name)}: not in the UI source, which doesn't list every engine function${more}`);
+      if (p.soft) asks.push(`[API? ${flavor}] ${p.where} ${SHOWN[p.kind](p.name)}: ${where}${more}`);
       else lines.push(`[API ${flavor}] ${p.where} ${SHOWN[p.kind](p.name)}: ${p.why}${more}`);
     }
   }
@@ -287,12 +353,14 @@ function apiGate(ctx, name) {
       : `no UI source branch known for ${f || 'this addon (no "flavor" in addons.json)'}`);
   }
   const HOW = '/dump the name in game. If it prints a function, list it under "api": { "known": [...] } for this addon in addons.json; if it prints nil, it is a typo or another client\'s API.';
+  const toConfirm = asks.length;
   if (asks.length) asks.push(`To confirm: ${HOW}`);
-  const confirm = asks.length ? `; ${asks.length - 1} global(s) to confirm in game` : '';
+  if (asks.length && lacksLists) asks.push(`Or settle it for good with the client's own list of globals: git clone --depth 1 --branch ${path.basename(lacksLists).replace('BlizzardInterfaceResources-', '')} https://github.com/Ketho/BlizzardInterfaceResources.git "${lacksLists}"`);
+  const confirm = toConfirm ? `; ${toConfirm} global(s) to confirm in game` : '';
   if (lines.length === 0) return done('ok', `every Blizzard name checked is in the UI source (${checked.join(', ')})${confirm}`, asks);
   const count = lines.length;
   if (!asks.length) lines.push(`Not found is not proof it is gone: ${HOW}`);
   return done('fail', `${count} name(s) not found in the UI source (${checked.join(', ')})${confirm}`, lines.concat(asks));
 }
 
-module.exports = { apiGate, sourceDir, buildIndex, loadIndex, findProblems, addonDeclares, bitOf, FLAVOR_BRANCH, LIVE, SHIM, OTHER };
+module.exports = { apiGate, sourceDir, resourcesDir, buildIndex, loadIndex, findProblems, addonDeclares, bitOf, FLAVOR_BRANCH, LIVE, SHIM, OTHER };

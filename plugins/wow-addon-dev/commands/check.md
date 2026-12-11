@@ -31,6 +31,10 @@ Then:
    An `[API?]` line doesn't fail the check: it is a global function the source never mentions.
    Relay it with the `/dump` to run; once the user has seen it in game, add it to
    `scripts/data/measured-globals.json` of the plugin (build, date, how) or to the addon's `known`.
+   The check prints a second way to settle it: a clone of the lists the client itself dumped
+   (`Documentation/BlizzardInterfaceResources-<branch>`). With them, a name the engine defines is
+   found, and when the lists are from the same build as the UI source an unlisted global fails
+   instead of asking. Cloning is a download: offer it, don't do it unasked.
 5. A `secret` or `taint` line is a place to look at, not a verdict. Read the code around it: for
    `secret`, can that value be secret where this runs (the tag in the line says when), and is it
    tested or handed to a widget that accepts secrets; for `taint`, does the write land on

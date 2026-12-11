@@ -1,6 +1,6 @@
 ---
 description: "After a game patch: what changed in Blizzard's UI code for the client your addons target, and where your addons use it. Compares the last build you reviewed with the latest one Gethe published, puts what touches your code first (globals set, functions removed or changed, documented API changes), then what to read. --mark records the build as reviewed once read."
-argument-hint: "[--branch live|forever|classic_era|...] [--mark] [--from <rev> --to <rev>]"
+argument-hint: "[--branch live|forever|classic_era|...] [--mark] [--next] [--from <rev> --to <rev>]"
 allowed-tools: Bash(node:*)
 ---
 
@@ -31,5 +31,10 @@ node "${CLAUDE_PLUGIN_ROOT}/scripts/patch-diff.js" $ARGUMENTS
    changes are checked in game. If the game says a newer build than the report's "to" version,
    Gethe hasn't published it yet: run it again later.
 
-5. Don't run `--mark` on your own. Once the user has gone through the report, offer it: it moves the
+5. `--next` previews the patch that hasn't shipped: live against the test-realm branch of the same
+   client (`forever_ptr`, `ptr`, ...). When that branch isn't ahead, it says so and stops: there is
+   nothing to preview. A preview is not a review: it marks nothing, test builds change before
+   release, and the real patch still gets its own run.
+
+6. Don't run `--mark` on your own. Once the user has gone through the report, offer it: it moves the
    clone forward and records this build as reviewed, so the next run starts from here.
