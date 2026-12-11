@@ -91,7 +91,8 @@ used on. Api looks up every Blizzard name the addon calls (functions, methods, `
 `Enum` tables, events, frame templates) in Blizzard's own UI code for the client the addon targets,
 the clone `patch-diff` already uses: a typo, a name that only another client has, or one that
 survives only as a deprecation shim fails, each with its reason. It can't see names the engine
-defines without any Lua mentioning them, so a "not found" is something to `/dump` in game, and
+defines without any Lua mentioning them, so a global function it can't find is a question
+(`[API?]`, the check stays green) rather than a failure, something to `/dump` in game, and
 `"api": { "known": [...] }` in `addons.json` records the ones that turned out to exist. Tests are
 plain Lua files in `tests/` that run without the game.
 
