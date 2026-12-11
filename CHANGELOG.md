@@ -4,6 +4,15 @@ Each plugin's `version` in `plugins/<plugin>/.claude-plugin/plugin.json` goes up
 release: Claude Code files an installed plugin by its version, so an update that keeps the same
 number may never reach people who already installed it.
 
+## wow-addon-dev 0.5.32 - 2026-12-11 (Finess's copy)
+
+- `forever-techniques`: new reference `measured-2026-12-11.md` and section 17, our first own
+  measurements on build 71346 (open world, in and out of combat). Curve and duration objects are
+  userdata, so a `type(x) == "table"` guard refuses them (and a headless stub must be userdata); a
+  truth test raises on a secret boolean; `secretwrap` is callable by addon code; `UnitHealth` is
+  secret out of combat; every widget read-back is sealed; the one-unit status bar gate works on
+  hidden whole numbers; a plain `1 / 0` does not raise.
+
 ## wow-addon-dev 0.5.31 - 2026-12-11 (Finess's copy)
 
 - New agent `adversarial-researcher`: when a read comes back secret, throws under a restriction or
