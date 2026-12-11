@@ -516,3 +516,24 @@ Corrections this brought to earlier sections: the identity gate is at
 the open world and hidden in instances (section 6 said secret everywhere); "threat is readable"
 holds through `"target"`, not on nameplate tokens (section 6); nameplate range may be capped at 45,
 not 60 (section 2); the Cooldown Manager's pandemic edge never fires on Forever (section 8).
+
+## 17. Measured in game by us, 2026-12-11 (build 71346, open world)
+
+Read `references/measured-2026-12-11.md` before writing a guard, a probe or a headless test. It
+holds our own measurements (one character, solo, in and out of combat; no instance yet):
+
+- **Curve and duration objects are userdata**, not tables: `type(x) == "table"` refuses every real
+  one and the feature silently never shows. Test stubs must be userdata too (`newproxy`).
+- **A truth test on a secret boolean raises**; on a secret number it passed. Never test a possibly
+  hidden value: return the value with a plain yes/no and test the yes/no. No headless test catches
+  the mistake; read the source for it.
+- `secretwrap(v)` is callable by addon code: a probe can make a real secret out of combat.
+- `UnitHealth` is secret out of combat too; what else is hidden or plain in a fight.
+- **Every read-back is sealed** (status bar value and fill geometry, font string text and widths,
+  alpha, desaturation): the routes closed on Retail are closed here.
+- Seen working: `SetAlpha` from a secret, the health curve into an alpha, an aura container slot in
+  a fight, and the one-unit status bar gate of section 16 on hidden whole numbers.
+
+This moves to **measured** (open world): the gate of section 16, the 1283885 reference of section
+15, and "aura lists raise in a fight". A plain `1 / 0` did not raise, against the note in
+`references/ellesmereui-framework.md` ("no division without a check").
