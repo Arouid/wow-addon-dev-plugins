@@ -554,8 +554,9 @@ reference marks those lines; a dungeon and a battleground are unmeasured.
   power maximum, resistances and item level still plain). Blizzard's character panel does
   arithmetic on them untested: don't copy it. To show one anyway: keep the last plain number and
   mark it as such, and hand the live value straight to `SetFormattedText` (declared to take a
-  secret; seen once in a fight drawing 27 secret numbers as printf arguments in one call), with
-  no Lua work on it.
+  secret; seen once in a fight drawing 27 secret numbers as printf arguments in one call, and
+  measured with a secret of our own), with no Lua work on it. The reads at `PLAYER_REGEN_DISABLED`
+  and at the restriction's announcement are still plain (measured in one fight).
 - **Talents are a trait tree**: two `C_Traits` calls give the three tabs and the points in each.
   The Classic talent globals are gone, and a class has one specialization ID.
 - **`GetProfessions()` hands back First Aid in third place**, and `C_TradeSkillUI` can answer 0/0
