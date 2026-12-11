@@ -71,10 +71,35 @@ accepts `//`, `goto` and bitwise operators, which the game rejects.
 | Check | What fails it | Settings in the addon's entry |
 |---|---|---|
 | `syntax` | a `.lua` file (any, `Libs/` included) that doesn't compile under Lua 5.1 | none |
-| `toc` | a `.toc` saved with a UTF-8 BOM; two `.toc` files that don't list the same `.lua` files | `"tocParity": false` when the difference is on purpose |
+| `toc` | a `.toc` saved with a UTF-8 BOM; a listed file that isn't in the folder; two `.toc` files that don't list the same `.lua` files | `"tocParity": false` when the difference is on purpose |
 | `size` | a file over 500 lines or a function over 60 | `"size": { "maxFile": 500, "maxFunc": 60, "exclude": ["Data"] }`; `Libs`, `Locale`, `Locales` are always left out |
 | `locale` | a key the code uses through `L["..."]` that an overlay lacks, a `%s`/`%d` mismatch, overlays that don't hold the same keys | the `locale` block below; without it the addon is skipped, not passed |
+| `api` | a Blizzard name the code calls (global function, `:Method()`, `C_X.Func`, `Enum.X`, a literal event in `RegisterEvent`, a literal template in `CreateFrame`) that the UI source clone of the addon's client (`Documentation/wow-ui-source-<branch>`) doesn't have in code that client loads: not found at all, only in a `Blizzard_Deprecated*` shim, or only in another client's folders. Skipped, with the clone command, when the clone isn't there | `"api": { "known": ["Name", "C_X.Func", "EVENT_NAME"], "exclude": ["Data"] }` or `"api": "skip"`; `Libs` is always left out |
+| `secret` | arithmetic, a comparison or `..` on the result of a function whose entry in the generated docs carries `SecretReturns` or a `SecretWhen...` tag, used directly or through the local it was assigned to. A local the file passes to `issecretvalue()` (or `canaccessvalue`, `scrubsecretvalues`...) is left alone. Needs the UI source clone | `"secret": { "known": ["UnitGUID"], "exclude": ["Data"] }` or `"secret": "skip"` |
+| `taint` | an assignment to a Blizzard global, to a field of a Blizzard table or named frame, or a `function Blizzard:Name()` definition (names Blizzard defines at top level or in XML). `SlashCmdList`, `StaticPopupDialogs`, `UISpecialFrames` and `_G` are meant to be written. Needs the UI source clone | `"taint": { "known": ["UIPanelWindows"] }` or `"taint": "skip"` |
 | `tests` | a `check(...)` that's false in `tests/test_*.lua`, or a test file that errors | none |
+
+The `api` check reads text, not the running game. It stays quiet about a name the file tests
+for before using it (`if C_X and C_X.Func then`), a name the addon defines itself, a method of a
+library fetched through `LibStub`, and an event registered through a wrapper named `...Safe`. It
+can't know names the engine defines when no Lua file and no generated doc mentions them. So a
+global function the source never mentions is listed as `[API?]`, a question that doesn't fail the
+check (`"api": { "strict": true }` makes it fail); the other findings (a method, a `C_` function,
+an event, a template, a shim, another client's API) do fail. Names already seen in game are kept,
+with build and date, in the plugin's `scripts/data/measured-globals.json` and count as present. For
+engine names in bulk, clone the lists the client itself dumped (Ketho's BlizzardInterfaceResources,
+the branch of the same name) into `Documentation/BlizzardInterfaceResources-<branch>`: the check
+then reads its global functions, events, frames, templates and widget methods too, and says so
+(`+ client lists`). When those lists are from the same build as the UI source, a global in neither
+fails outright; from another build, it stays a question, since the function may be newer than the
+list. For
+a "not found", `/dump Name` in game first, and add it to `api.known` only when it exists there (with
+the user's go, like any edit of `addons.json` that turns a failure off).
+
+`check.js --negative` proves the checks rather than the code: it needs a green run, then plants
+one known break per check on a temp copy and reports `[CAUGHT]`, `[ESCAPED]` (exit code 1: the
+check is blind, fix the check) or `[UNPROVEN]` (the check was skipped). Run it after changing a
+check's settings in `addons.json`, after adding a check, and before trusting a long green streak.
 
 Something the checks can't read is a failure, never a pass: no file to check, an addon declared but
 missing on disk, an addon folder that isn't declared, an unknown option.
@@ -177,7 +202,9 @@ down what you saw and when, so the next session doesn't re-learn it.
 After a patch, `/wow-addon-dev:patch-diff` diffs that same clone between the last build you
 reviewed and the latest one, and lists every changed symbol your addons use. Its mark is a local
 git tag in the clone, `wow-addon-dev/reviewed-<branch>`, moved by `--mark` once you've read the
-report. For Forever, the
+report. `--next` looks the other way: it compares live with the test-realm branch (`forever_ptr`
+for Forever, `ptr` for retail) when that one carries a higher build, so you see what the next patch
+changes for your addons before it ships. It marks nothing. For Forever, the
 `wow-forever-api` skill holds what's been measured so far.
 
 ## Habits that saved releases

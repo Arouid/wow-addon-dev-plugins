@@ -1,5 +1,5 @@
 'use strict';
-// The five checks. Each returns { gate, status: 'ok' | 'fail' | 'skip', summary, lines }.
+// The checks (api lives in api.js, secret and taint in hazards.js). Each returns { gate, status: 'ok' | 'fail' | 'skip', summary, lines }.
 // ctx = { root, ws, lua, scratch } (see check.js).
 
 const fs = require('fs');
@@ -7,6 +7,8 @@ const path = require('path');
 const { tocFilesOf } = require('./toc');
 const { luaFiles, globFiles } = require('./workspace');
 const { runLua, luaValue } = require('./lua');
+const { apiGate } = require('./api');
+const { secretGate, taintGate } = require('./hazards');
 
 const SIZE_DEFAULTS = { maxFile: 500, maxFunc: 60, exclude: ['Libs', 'Locale', 'Locales'] };
 
@@ -63,6 +65,32 @@ function parityProblems(dir, name, tocs) {
   return out;
 }
 
+// Files a .toc lists that aren't in the folder (the game skips them with one line in a log nobody
+// reads). Compared without case, as Windows and macOS do; lines using [Family]-style variables
+// can't be resolved from here and are left alone.
+function missingFiles(dir, name, toc) {
+  const out = [];
+  for (const raw of fs.readFileSync(path.join(dir, toc), 'utf8').replace(/^\uFEFF/, '').split(/\r?\n/)) {
+    const line = raw.replace(/\s+\[[^\]]*\]\s*$/, '').trim();
+    if (!line || line.startsWith('#') || line.includes('[')) continue;
+    let at = dir;
+    for (const part of line.split(/[\\/]/).filter(Boolean)) {
+      const want = part.toLowerCase();
+      let names = [];
+      try {
+        names = fs.readdirSync(at);
+      } catch {
+        // not a folder: reported as missing below
+      }
+      const hit = names.find((n) => n.toLowerCase() === want);
+      at = hit ? path.join(at, hit) : null;
+      if (!at) break;
+    }
+    if (!at) out.push(`[TOC FILE] ${name}/${toc} lists ${line}, which isn't in the folder: the game skips it without a word.`);
+  }
+  return out;
+}
+
 function tocGate(ctx, name) {
   const entry = ctx.ws.addons[name];
   if (entry.kind === 'lib') return result('toc', 'skip', 'a lib has no .toc of its own');
@@ -76,6 +104,7 @@ function tocGate(ctx, name) {
       lines.push(`[BOM] ${name}/${toc} starts with a UTF-8 BOM, which can hide its first line from the game. Save it as UTF-8 without BOM.`);
     }
   }
+  for (const toc of tocs) lines.push(...missingFiles(dir, name, toc));
   const parityOn = tocs.length > 1 && entry.tocParity !== false;
   if (parityOn) lines.push(...parityProblems(dir, name, tocs));
   if (lines.length) return result('toc', 'fail', `${lines.length} problem(s) in ${tocs.length} .toc file(s)`, lines);
@@ -145,6 +174,6 @@ function testsGate(ctx) {
   return fromLua('tests', r, (l) => /^\s*FAIL\b/.test(l));
 }
 
-const ADDON_GATES = { syntax: syntaxGate, toc: tocGate, size: sizeGate, locale: localeGate };
+const ADDON_GATES = { syntax: syntaxGate, toc: tocGate, size: sizeGate, locale: localeGate, api: apiGate, secret: secretGate, taint: taintGate };
 
 module.exports = { ADDON_GATES, testsGate, localePlan, SIZE_DEFAULTS };

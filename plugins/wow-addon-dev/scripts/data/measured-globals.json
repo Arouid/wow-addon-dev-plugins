@@ -1,0 +1,6 @@
+{
+  "_comment": "Names seen to exist in game although the UI source of that client never mentions them (the engine defines them in C, with no generated doc). The api check treats them as present. One entry per name: the build it was seen on, the date, and how (a /dump that printed a function, for instance). Add a name only after seeing it in game.",
+  "forever": {
+    "GetMacroIndexByName": { "build": "1.60.1.71346", "date": "2026-12-10", "how": "/dump GetMacroIndexByName printed a function" }
+  }
+}

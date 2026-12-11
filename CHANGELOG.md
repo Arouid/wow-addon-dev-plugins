@@ -4,7 +4,7 @@ Each plugin's `version` in `plugins/<plugin>/.claude-plugin/plugin.json` goes up
 release: Claude Code files an installed plugin by its version, so an update that keeps the same
 number may never reach people who already installed it.
 
-## wow-addon-dev 0.5.26 - 2026-12-10 (Finess's copy)
+## wow-addon-dev 0.5.31 - 2026-12-11 (Finess's copy)
 
 - New agent `adversarial-researcher`: when a read comes back secret, throws under a restriction or
   returns nil, it looks for a plain signal or an engine-side display that answers the feature's
@@ -18,6 +18,62 @@ number may never reach people who already installed it.
   unverified until measured in game). Borderline ideas go to the user as a decision.
 - `/wow-addon-dev:study` and the `addon-researcher` agent hand the same kind of gap to the
   adversarial researcher at the end of a run.
+
+## wow-addon-dev 0.5.30 - 2026-12-11 (Finess's copy)
+
+- `forever-techniques`: three reference files from a module-by-module read of EllesmereUI 10.1.1
+  (own-words notes; its license reserves all rights, no code copied), indexed in a new section 16
+  of the skill: `ellesmereui-secrets.md` (engine aura container rules, two stack gates with no Lua
+  comparison, channel bars, what is secret where), `ellesmereui-taint.md` (rules for touching
+  Blizzard frames with the incident behind each, Edit Mode's `...Base` methods, the click gate on
+  secure unit buttons, chat secrecy in dungeon and raid maps) and `ellesmereui-framework.md`
+  (combat queue, CPU budget, saved data and import, action bar paging model, its public APIs for
+  other addons). Everything is reported, code only or declared: nothing seen in game.
+- `cooldown-manager.md` corrected: on Forever the pandemic edge never fires (checked in Blizzard's
+  code at 71346).
+
+## wow-addon-dev 0.5.29 - 2026-12-11 (Finess's copy)
+
+- `check`: the `api` check reads a second source when it is there, the lists the game client
+  itself dumped (a clone of Ketho/BlizzardInterfaceResources in
+  `Documentation/BlizzardInterfaceResources-<branch>`): global functions, events, frames, templates
+  and widget methods the engine defines and no Lua file mentions. The summary says `+ client
+  lists`. Lists from the same build as the UI source turn an unlisted global from a question into
+  a failure; lists from another build only vouch for what they hold. Without the clone, the
+  `[API?]` lines print the command to get it.
+- `patch-diff --next`: previews the next patch by comparing live with the test-realm branch
+  (`forever_ptr`, `ptr`, `classic_ptr`, `classic_era_ptr`) when it carries a higher build. Marks
+  nothing.
+
+## wow-addon-dev 0.5.28 - 2026-12-11 (Finess's copy)
+
+- `api` check: a global function the UI source never mentions is now a question (`[API?]`, the
+  check stays green), not a failure: `GetMacroIndexByName` was reported missing and a `/dump` on
+  Forever 71346 showed it exists, defined by the engine with no doc. `"api": { "strict": true }`
+  brings the failure back. A method, a `C_` function, an event or a template that isn't found, a
+  shim and another client's API still fail.
+- `scripts/data/measured-globals.json`: names seen in game that the source lacks, each with the
+  build, the date and how it was seen. The check counts them as present. First entry:
+  `GetMacroIndexByName` (Forever).
+
+## wow-addon-dev 0.5.27 - 2026-12-11 (Finess's copy)
+
+- `check`: a sixth check, `api`. Every Blizzard name an addon calls (global functions, methods,
+  `C_` functions, `Enum` tables, literal events and frame templates) is looked up in the UI source
+  clone of the client the addon targets. Three reasons to fail: not found, only in a
+  `Blizzard_Deprecated*` shim, only in folders that client doesn't load. Names the file tests for
+  first, the addon's own names and `LibStub` libraries are left alone; `"api": { "known": [...] }`
+  records names confirmed in game, since the source can't prove an engine name is gone. Skipped,
+  with the clone command, without the clone. No Lua needed; the index is cached next to the clone.
+- `check --negative`: plants one known break per check on a temp copy of the workspace and demands
+  that each check turns red (`[CAUGHT]`, `[ESCAPED]`, `[UNPROVEN]` for a skipped check).
+- `check`: two more checks on the same clone. `secret`: an operation on the result of a function
+  the generated docs tag as possibly secret (`SecretReturns`, `SecretWhen...`), unless the file
+  tests the value first. `taint`: an assignment into a Blizzard global, table or named frame.
+  `--negative` plants a break for each.
+- `toc` check: a file the `.toc` lists that isn't in the folder now fails (compared without case).
+- The idea of both additions comes from the gates of toresoysal/wow-forever-addon-creator (MIT),
+  rebuilt here from scratch on the UI source clone instead of a hand-kept list.
 
 ## wow-addon-dev 0.5.25 - 2026-12-10 (Finess's copy)
 
