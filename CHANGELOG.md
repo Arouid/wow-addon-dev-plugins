@@ -4,6 +4,14 @@ Each plugin's `version` in `plugins/<plugin>/.claude-plugin/plugin.json` goes up
 release: Claude Code files an installed plugin by its version, so an update that keeps the same
 number may never reach people who already installed it.
 
+## wow-addon-dev 0.5.38 - 2026-12-11 (Finess's copy)
+
+- `forever-techniques`, `character-and-progress-apis.md` and section 18: the probe line taken
+  during a fight is read (build 71346, open world, solo, run in two fights). `SetFormattedText`
+  took each of the 21 stats the client hides in a fight as a printf argument, and all 21 in one
+  call. The second fight showed the same order at its start and end as the first, and fired two
+  stat events where the first fired one.
+
 ## wow-addon-dev 0.5.37 - 2026-12-11 (Finess's copy)
 
 - `forever-techniques`, `character-and-progress-apis.md` and section 18: two probe lines read
