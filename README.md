@@ -65,7 +65,7 @@ folder, or inside an addon folder (run it one level up, in the folder that holds
 
 ## The checks
 
-`/wow-addon-dev:check` runs five of them on every addon marked active in `addons.json`:
+`/wow-addon-dev:check` runs eight of them on every addon marked active in `addons.json`:
 
 ```
 == Hello ==
@@ -75,17 +75,38 @@ folder, or inside an addon folder (run it one level up, in the folder that holds
          [FUNCTION] Hello/Core.lua:12 OnEvent(): 74 lines (max 60, +14)
   [FAIL] locale  12 key(s) used, 2 overlay(s), 1 blocking problem(s), 0 dead key(s)
          [MISSING deDE] Bags full   (Hello/Bags.lua:40)
+  [FAIL] api     1 name(s) not found in the UI source (forever 1.60.1.71346)
+         [API forever] Hello/Chat.lua:53 SendChatMessage(): only in a Blizzard_Deprecated shim: ...
 
 == tests ==
   [OK]   tests   2 file(s), 18 check(s) passed, 0 failed
 ```
 
 Syntax is checked with the same Lua 5.1 the game runs, so `//` or `goto` that a modern Lua would
-accept get caught. The `.toc` check catches a BOM and two `.toc` files that don't load the same Lua
-files. Size flags functions over 60 lines and files over 500, the point where I stop being able to
+accept get caught. The `.toc` check catches a BOM, a listed file that isn't in the folder, and two `.toc` files that
+don't load the same Lua files. Size flags functions over 60 lines and files over 500, the point where I stop being able to
 change something without breaking something else (an agent too). Locale runs your locale files for
 each language and lists every `L["..."]` the code uses that a language lacks, with the line it's
-used on. Tests are plain Lua files in `tests/` that run without the game.
+used on. Api looks up every Blizzard name the addon calls (functions, methods, `C_` functions,
+`Enum` tables, events, frame templates) in Blizzard's own UI code for the client the addon targets,
+the clone `patch-diff` already uses: a typo, a name that only another client has, or one that
+survives only as a deprecation shim fails, each with its reason. It can't see names the engine
+defines without any Lua mentioning them, so a "not found" is something to `/dump` in game, and
+`"api": { "known": [...] }` in `addons.json` records the ones that turned out to exist. Tests are
+plain Lua files in `tests/` that run without the game.
+
+Two more checks read the code against the same clone. Secret flags arithmetic, a comparison or a
+concatenation on the result of a function the generated docs tag as possibly secret (`UnitHealth`
+and the like): the client throws on those, usually in combat, where you can't see why. Taint flags
+an assignment into a Blizzard global, table or named frame. Both give places to look at, and both
+take `"known": [...]` or `"skip"` in `addons.json`.
+
+`/wow-addon-dev:check --negative` checks the checks: on a throwaway copy of the workspace it plants
+one known break per check (a line Lua 5.1 can't parse, a BOM, a listed file that isn't there, an
+over-long function, an untranslated text, a method Blizzard doesn't have, arithmetic on a secret health value, a field
+written on `UIParent`, a failing test) and
+demands that each check turns red. `[ESCAPED]` means a check stayed green on broken code, and
+`[UNPROVEN]` that it was skipped, so it protects nothing yet.
 
 The checks need [Elune](https://github.com/Meorawr/elune/releases), a Lua 5.1 built to behave like
 the game's (MIT, builds for Windows, macOS and Linux). Unzip the archive for your system into

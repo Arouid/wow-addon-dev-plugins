@@ -71,10 +71,25 @@ accepts `//`, `goto` and bitwise operators, which the game rejects.
 | Check | What fails it | Settings in the addon's entry |
 |---|---|---|
 | `syntax` | a `.lua` file (any, `Libs/` included) that doesn't compile under Lua 5.1 | none |
-| `toc` | a `.toc` saved with a UTF-8 BOM; two `.toc` files that don't list the same `.lua` files | `"tocParity": false` when the difference is on purpose |
+| `toc` | a `.toc` saved with a UTF-8 BOM; a listed file that isn't in the folder; two `.toc` files that don't list the same `.lua` files | `"tocParity": false` when the difference is on purpose |
 | `size` | a file over 500 lines or a function over 60 | `"size": { "maxFile": 500, "maxFunc": 60, "exclude": ["Data"] }`; `Libs`, `Locale`, `Locales` are always left out |
 | `locale` | a key the code uses through `L["..."]` that an overlay lacks, a `%s`/`%d` mismatch, overlays that don't hold the same keys | the `locale` block below; without it the addon is skipped, not passed |
+| `api` | a Blizzard name the code calls (global function, `:Method()`, `C_X.Func`, `Enum.X`, a literal event in `RegisterEvent`, a literal template in `CreateFrame`) that the UI source clone of the addon's client (`Documentation/wow-ui-source-<branch>`) doesn't have in code that client loads: not found at all, only in a `Blizzard_Deprecated*` shim, or only in another client's folders. Skipped, with the clone command, when the clone isn't there | `"api": { "known": ["Name", "C_X.Func", "EVENT_NAME"], "exclude": ["Data"] }` or `"api": "skip"`; `Libs` is always left out |
+| `secret` | arithmetic, a comparison or `..` on the result of a function whose entry in the generated docs carries `SecretReturns` or a `SecretWhen...` tag, used directly or through the local it was assigned to. A local the file passes to `issecretvalue()` (or `canaccessvalue`, `scrubsecretvalues`...) is left alone. Needs the UI source clone | `"secret": { "known": ["UnitGUID"], "exclude": ["Data"] }` or `"secret": "skip"` |
+| `taint` | an assignment to a Blizzard global, to a field of a Blizzard table or named frame, or a `function Blizzard:Name()` definition (names Blizzard defines at top level or in XML). `SlashCmdList`, `StaticPopupDialogs`, `UISpecialFrames` and `_G` are meant to be written. Needs the UI source clone | `"taint": { "known": ["UIPanelWindows"] }` or `"taint": "skip"` |
 | `tests` | a `check(...)` that's false in `tests/test_*.lua`, or a test file that errors | none |
+
+The `api` check reads text, not the running game. It stays quiet about a name the file tests
+for before using it (`if C_X and C_X.Func then`), a name the addon defines itself, a method of a
+library fetched through `LibStub`, and an event registered through a wrapper named `...Safe`. It
+can't know names the engine defines when no Lua file and no generated doc mentions them: for a
+"not found", `/dump Name` in game first, and add it to `api.known` only when it exists there (with
+the user's go, like any edit of `addons.json` that turns a failure off).
+
+`check.js --negative` proves the checks rather than the code: it needs a green run, then plants
+one known break per check on a temp copy and reports `[CAUGHT]`, `[ESCAPED]` (exit code 1: the
+check is blind, fix the check) or `[UNPROVEN]` (the check was skipped). Run it after changing a
+check's settings in `addons.json`, after adding a check, and before trusting a long green streak.
 
 Something the checks can't read is a failure, never a pass: no file to check, an addon declared but
 missing on disk, an addon folder that isn't declared, an unknown option.

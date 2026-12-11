@@ -1,0 +1,259 @@
+'use strict';
+// The api check and negative mode, on a made-up UI source: no clone and no Lua needed.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const { main } = require('../scripts/check');
+const { lex, usesOf } = require('../scripts/lib/luascan');
+const { buildIndex, bitOf, LIVE, SHIM, OTHER } = require('../scripts/lib/api');
+
+function write(root, rel, text) {
+  const file = path.join(root, rel);
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, text);
+}
+
+const DOCS = `local Spell = {
+	Name = "Spell", Type = "System", Namespace = "C_Spell",
+	Functions = {
+		{ Name = "GetSpellName", Type = "Function" },
+		{ Name = "GetSpellCharges", Type = "Function", SecretWhenCooldownsRestricted = true, Returns = { { Name = "n", Type = "number" } } },
+	},
+	Events = {
+		{ Name = "SpellsChanged", Type = "Event", LiteralName = "SPELLS_CHANGED" },
+	},
+	Tables = {
+		{ Name = "PowerType", Type = "Enumeration" },
+	},
+};`;
+
+// A workspace with one Forever addon and a tiny UI source clone for it.
+function workspace(code, entry = {}) {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'wad-api-'));
+  const ui = 'Documentation/wow-ui-source-forever';
+  write(root, `${ui}/version.txt`, '1.60.1.99999\n');
+  write(root, `${ui}/Interface/AddOns/Blizzard_APIDocumentationGenerated/SpellDocumentation.lua`, DOCS);
+  write(root, `${ui}/Interface/AddOns/Blizzard_Frames/Shared/Frames.lua`, [
+    'function CreateFrame() end',
+    'function FrameMixin:SetShown(shown) self:Show() end',
+    'local n = C_Timer.After(1, print) -- NotInSource() only in a comment',
+    'local name = C_Spell.GetSpellName(1)',
+    'frame:RegisterEvent("SPELLS_CHANGED")',
+    'local mana = Enum.PowerType.Mana',
+    'UIPanelWindows = {}',
+  ].join('\n'));
+  write(root, `${ui}/Interface/AddOns/Blizzard_APIDocumentationGenerated/UnitDocumentation.lua`,
+    'local Unit = { Name = "Unit", Type = "System", Functions = { { Name = "UnitHealth", Type = "Function", SecretReturns = true, Arguments = {} } } };');
+  write(root, `${ui}/Interface/AddOns/Blizzard_Frames/Shared/Frames.xml`, '<Ui><Frame name="BackdropTemplate" virtual="true"/><Frame name="PlayerFrame"/></Ui>');
+  write(root, `${ui}/Interface/AddOns/Blizzard_Frames/Classic/Old.lua`, 'local x = GetSpellInfo(1)');
+  write(root, `${ui}/Interface/AddOns/Blizzard_DeprecatedChat/Shim.lua`, 'function SendChatMessage(...) end');
+  write(root, 'Hello/Hello.toc', '## Interface: 16001\n## Title: Hello\n## SavedVariables: HelloDB\nHello.lua\n');
+  write(root, 'Hello/Hello.lua', code);
+  const manifest = { flavors: { forever: { interface: 16001 } }, addons: { Hello: Object.assign({ kind: 'addon', flavor: 'forever', active: true }, entry) } };
+  write(root, 'addons.json', JSON.stringify(manifest));
+  return root;
+}
+
+function run(args) {
+  const out = [];
+  const log = console.log;
+  const error = console.error;
+  console.log = (s) => out.push(String(s));
+  console.error = (s) => out.push(String(s));
+  try {
+    return { code: main(args), out: out.join('\n') };
+  } finally {
+    console.log = log;
+    console.error = error;
+  }
+}
+
+const api = (root, ...more) => run(['--root', root, '--only', 'api', ...more]);
+
+const GOOD = [
+  'local _, ns = ...',
+  'local f = CreateFrame("Frame", nil, nil, "BackdropTemplate")',
+  'f:SetShown(true)',
+  'f:RegisterEvent("SPELLS_CHANGED")',
+  'local name = C_Spell.GetSpellName(1)',
+  'local mana = Enum.PowerType.Mana',
+  'HelloDB = HelloDB or {}',
+  'function ns.Helper(a) return a end',
+  'ns.Helper(1)',
+  'function f:Own() end',
+  'f:Own()',
+  '',
+].join('\n');
+
+test('lex drops comments and keeps strings, with line numbers', () => {
+  const toks = lex('a = "x(" -- b()\n--[[ c()\n]] d[=[ e() ]=] f\'g\'');
+  assert.deepEqual(toks.map((t) => `${t.t}:${t.v}:${t.line}`), ['name:a:1', 'op:=:1', 'str:x(:1', 'name:d:3', 'str: e() :3', 'name:f:3', 'str:g:3']);
+});
+
+test('usesOf reads calls, cached globals, events and templates, and what the file tests for', () => {
+  const u = usesOf([
+    'local Cached = Cached',
+    'local Safe = Safe or Other',
+    'if Maybe then Maybe() end',
+    'x:Method("a")',
+    'f:RegisterEvent("SOME_EVENT")',
+    'ns.RegisterEventSafe("OTHER_EVENT")',
+    'CreateFrame("Frame", "n", parent, "A, B")',
+    'local LSM = LibStub and LibStub("Lib", true)',
+    'LSM:Fetch("font")',
+  ].join('\n'));
+  const got = u.uses.map((x) => `${x.kind}:${x.name}`);
+  assert.ok(got.includes('global:Cached'));
+  assert.ok(!got.includes('global:Safe'));
+  assert.ok(u.guarded.has('Maybe') && u.guarded.has('Safe'));
+  assert.ok(got.includes('method:Method') && !got.includes('method:Fetch'));
+  assert.ok(got.includes('event:SOME_EVENT') && !got.includes('event:OTHER_EVENT'));
+  assert.ok(got.includes('template:A') && got.includes('template:B'));
+});
+
+test('the index tells loaded code from shims and from other clients\' folders', () => {
+  const root = workspace(GOOD);
+  const index = buildIndex(path.join(root, 'Documentation/wow-ui-source-forever'), 'forever');
+  assert.equal(index.build, '1.60.1.99999');
+  assert.equal(index.globals.CreateFrame, LIVE);
+  assert.equal(index.globals.SendChatMessage, SHIM);
+  assert.equal(index.globals.GetSpellInfo, OTHER);
+  assert.equal(index.globals.NotInSource, undefined);
+  assert.equal(index.globals.GetSpellName, undefined, 'a C_ function does not vouch for a global of the same name');
+  assert.equal(index.pairs['C_Spell.GetSpellName'], LIVE);
+  assert.equal(index.events.SPELLS_CHANGED, LIVE);
+  assert.equal(index.templates.BackdropTemplate, LIVE);
+  assert.equal(bitOf('Blizzard_X/Mainline/A.lua', 'forever'), LIVE);
+  assert.equal(bitOf('Blizzard_X/Wrath/A.lua', 'forever'), OTHER);
+});
+
+test('api: an addon that only uses names from the UI source passes, and the index is cached', () => {
+  const root = workspace(GOOD);
+  const r = api(root);
+  assert.equal(r.code, 0, r.out);
+  assert.match(r.out, /\[OK\]\s+api\s+every Blizzard name used is in the UI source \(forever 1\.60\.1\.99999\)/);
+  assert.ok(fs.existsSync(path.join(root, 'Documentation/wow-ui-source-forever.api-index.json')));
+});
+
+test('api: a typo, a shim, another client\'s API, an unknown event and template all fail, each with its reason', () => {
+  const root = workspace(GOOD + [
+    'f:SetShwon(true)',
+    'SendChatMessage("hi")',
+    'local n = GetSpellInfo(1)',
+    'f:RegisterEvent("SPELLS_CHANGD")',
+    'CreateFrame("Frame", nil, nil, "NoSuchTemplate")',
+    'C_Spell.GetSpelName(1)',
+    'local e = Enum.NoSuchEnum.A',
+    'local UnitBuff = UnitBuff',
+    '',
+  ].join('\n'));
+  const r = api(root);
+  assert.equal(r.code, 1);
+  assert.match(r.out, /Hello\.lua:12 :SetShwon\(\): not found/);
+  assert.match(r.out, /SendChatMessage\(\): only in a Blizzard_Deprecated shim/);
+  assert.match(r.out, /GetSpellInfo\(\): only in folders this client doesn't load/);
+  assert.match(r.out, /event SPELLS_CHANGD: not found/);
+  assert.match(r.out, /template NoSuchTemplate: not found/);
+  assert.match(r.out, /C_Spell\.GetSpelName: not found/);
+  assert.match(r.out, /Enum\.NoSuchEnum: not found/);
+  assert.match(r.out, /UnitBuff\(\): not found/);
+  assert.match(r.out, /8 name\(s\) not found/);
+  assert.match(r.out, /Not found is not proof/);
+});
+
+test('api: a name the file tests for first, or listed as known, is left alone', () => {
+  const code = GOOD + 'if C_Later and C_Later.Thing then C_Later.Thing() end\nif NewGlobal then NewGlobal() end\nEngineOnly()\n';
+  assert.equal(api(workspace(code)).code, 1);
+  const r = api(workspace(code, { api: { known: ['EngineOnly'] } }));
+  assert.equal(r.code, 0, r.out);
+});
+
+test('api: skipped, with the clone command, when the UI source is not there; and on "api": "skip"', () => {
+  const root = workspace(GOOD);
+  fs.rmSync(path.join(root, 'Documentation'), { recursive: true });
+  const r = api(root);
+  assert.equal(r.code, 0);
+  assert.match(r.out, /\[SKIP\] api\s+no UI source for forever: git clone --depth 1 --branch forever https:\/\/github\.com\/Gethe\/wow-ui-source\.git/);
+  assert.match(api(workspace(GOOD, { api: 'skip' })).out, /\[SKIP\] api\s+"api": "skip"/);
+});
+
+test('toc: a listed file that is not in the folder fails; case and backslashes are forgiven', () => {
+  const root = workspace(GOOD);
+  write(root, 'Hello/Sub/Other.lua', '');
+  write(root, 'Hello/Hello.toc', '## Interface: 16001\nhello.lua\nsub\\other.lua\n');
+  assert.equal(run(['--root', root, '--only', 'toc']).code, 0);
+  write(root, 'Hello/Hello.toc', '## Interface: 16001\nHello.lua\nGone.lua\n');
+  const r = run(['--root', root, '--only', 'toc']);
+  assert.equal(r.code, 1);
+  assert.match(r.out, /\[TOC FILE\] Hello\/Hello\.toc lists Gone\.lua/);
+});
+
+test('--negative: every planted break is caught, and the workspace itself is left untouched', () => {
+  const root = workspace(GOOD);
+  const before = fs.readFileSync(path.join(root, 'Hello/Hello.lua'), 'utf8');
+  const r = run(['--root', root, '--only', 'toc,api', '--negative']);
+  assert.equal(r.code, 0, r.out);
+  assert.match(r.out, /\[CAUGHT\]\s+toc\s+a UTF-8 BOM/);
+  assert.match(r.out, /\[CAUGHT\]\s+toc\s+a file that doesn't exist/);
+  assert.match(r.out, /\[CAUGHT\]\s+api\s+a call to a method Blizzard doesn't have/);
+  assert.match(r.out, /3 planted break\(s\) caught\./);
+  assert.equal(fs.readFileSync(path.join(root, 'Hello/Hello.lua'), 'utf8'), before);
+});
+
+test('--negative: a skipped check is reported unproven, and a red workspace is refused', () => {
+  const skipped = run(['--root', workspace(GOOD, { api: 'skip' }), '--only', 'api', '--negative']);
+  assert.equal(skipped.code, 0);
+  assert.match(skipped.out, /\[UNPROVEN\] api\s+the check is skipped/);
+  assert.match(skipped.out, /1 check\(s\) unproven/);
+  const red = run(['--root', workspace(GOOD + 'NoSuchThing()\n'), '--only', 'api', '--negative']);
+  assert.equal(red.code, 1);
+  assert.match(red.out, /already fail: negative mode needs a green run/);
+});
+
+test('--negative: a check that cannot see the planted break is reported as ESCAPED', () => {
+  // Every method name is declared known, so the api check is blind to the planted one.
+  const { MARK } = require('../scripts/lib/negative');
+  const r = run(['--root', workspace(GOOD, { api: { known: [`${MARK}Method`] } }), '--only', 'api', '--negative']);
+  assert.equal(r.code, 1);
+  assert.match(r.out, /\[ESCAPED\]\s+api/);
+  assert.match(r.out, /1 planted break\(s\) ESCAPED/);
+});
+
+const only = (root, gates, ...more) => run(['--root', root, '--only', gates, ...more]);
+
+test('secret: an operation on a possibly secret result fails, directly or through a local; a tested value passes', () => {
+  const bad = only(workspace(GOOD + [
+    'local pct = UnitHealth("target") / 100',
+    'local hp = UnitHealth("pet")',
+    'if hp < 10 then end',
+    'local n = C_Spell.GetSpellCharges(1) + 1',
+    '',
+  ].join('\n')), 'secret');
+  assert.equal(bad.code, 1);
+  assert.match(bad.out, /Hello\.lua:12 the result of UnitHealth\(\), can be a secret value \(SecretReturns\)/);
+  assert.match(bad.out, /Hello\.lua:14 hp, the result of UnitHealth\(\)/);
+  assert.match(bad.out, /C_Spell\.GetSpellCharges\(\), can be a secret value \(SecretWhenCooldownsRestricted\)/);
+  assert.match(bad.out, /3 place\(s\) to look at/);
+  const good = only(workspace(GOOD + 'local hp = UnitHealth("pet")\nif not issecretvalue(hp) and hp < 10 then end\nbar:SetValue(UnitHealth("pet"))\n'), 'secret');
+  assert.equal(good.code, 0, good.out);
+});
+
+test('taint: writing into a Blizzard table or frame fails; own tables, locals and SlashCmdList pass', () => {
+  const bad = only(workspace(GOOD + 'UIParent.mine = true\nUIPanelWindows["Mine"] = {}\nfunction UIParent:Mine() end\n'), 'taint');
+  assert.equal(bad.code, 1);
+  assert.match(bad.out, /Hello\.lua:12 writes a field of UIParent, which is Blizzard's/);
+  assert.match(bad.out, /Hello\.lua:13 writes a field of UIPanelWindows/);
+  assert.match(bad.out, /Hello\.lua:14 defines a function on UIParent/);
+  const good = only(workspace(GOOD + 'SlashCmdList.HELLO = function() end\nlocal t = { UIParent = 1 }\nf.x = UIParent\nif f == UIParent then end\n'), 'taint');
+  assert.equal(good.code, 0, good.out);
+  assert.equal(only(workspace(GOOD + 'UIParent.mine = true\n', { taint: { known: ['UIParent'] } }), 'taint').code, 0);
+});
+
+test('--negative: the secret and taint checks catch their planted breaks', () => {
+  const r = only(workspace(GOOD), 'secret,taint', '--negative');
+  assert.equal(r.code, 0, r.out);
+  assert.match(r.out, /\[CAUGHT\]\s+secret\s+arithmetic on a health value/);
+  assert.match(r.out, /\[CAUGHT\]\s+taint\s+a field written on Blizzard's UIParent/);
+});

@@ -1,6 +1,6 @@
 ---
-description: "Run the addon checks on the workspace: Lua 5.1 syntax (as the game parses it), .toc files (BOM, same Lua files in every .toc), file and function size, missing translations, and the headless tests in tests/. With no argument, checks every addon marked active in addons.json."
-argument-hint: "[addon ...] [--only syntax,toc,size,locale,tests]"
+description: "Run the addon checks on the workspace: Lua 5.1 syntax (as the game parses it), .toc files (BOM, same Lua files in every .toc), file and function size, missing translations, Blizzard names that aren't in the UI source of the targeted client, and the headless tests in tests/. With --negative, proves the checks themselves by planting one break per check. With no argument, checks every addon marked active in addons.json."
+argument-hint: "[addon ...] [--only syntax,toc,size,locale,api,secret,taint,tests] [--negative]"
 allowed-tools: Bash(node:*)
 ---
 
@@ -23,7 +23,22 @@ Then:
    which function or file is over and propose how to split it before doing it. Never edit
    `addons.json` to make a check pass (raising a limit, turning `tocParity` off, adding to
    `untranslated`) without the user's go: that hides the problem instead of fixing it.
-4. After fixing, run the same command again and report the new verdict.
+4. For an `api` failure, don't trust the line or dismiss it: look the name up with the
+   `wow-api-lookup` agent (or in the clone yourself). A typo or another client's API gets fixed in
+   the code. A name only in a `Blizzard_Deprecated` shim gets replaced by what the shim calls. A
+   name you can't find anywhere may still exist in the engine: ask the user to `/dump` it in game,
+   and add it to `"api": { "known": [...] }` only once it is confirmed there.
+5. A `secret` or `taint` line is a place to look at, not a verdict. Read the code around it: for
+   `secret`, can that value be secret where this runs (the tag in the line says when), and is it
+   tested or handed to a widget that accepts secrets; for `taint`, does the write land on
+   something Blizzard's secure code reads. Fix real ones; list a deliberate one under that check's
+   `"known"` only with the user's go.
+6. After fixing, run the same command again and report the new verdict.
 
-A `[SKIP]` is not a pass. `locale ... not configured` means that addon's translations are not
+With `--negative`, the report is about the checks, not the addons: `[CAUGHT]` lines are the
+expected outcome, an `[ESCAPED]` line means that check passes on broken code (say which one and
+why, usually a setting in `addons.json` that blinds it), and `[UNPROVEN]` means the check was
+skipped. It refuses to start from a red run: fix the normal run first.
+
+A `[SKIP]` is not a pass. `api ... no UI source` gives the `git clone` command that turns it on. `locale ... not configured` means that addon's translations are not
 checked at all; the `wow-addon-dev:workspace` skill shows the `locale` block that turns it on.
