@@ -543,20 +543,24 @@ This moves to **measured** (open world): the gate of section 16, the 1283885 ref
 
 Read `references/character-and-progress-apis.md` before writing anything that shows who the
 character is, its stats, its gear, its talents, its professions or its achievements. About 120
-functions and events, read in the UI source of build 71346: **declared**. One run in game
-(2026-12-10, open world, out of combat) measured part of it, and the reference marks those lines;
-a fight, a dungeon and a battleground are unmeasured.
+functions and events, read in the UI source of build 71346: **declared**. Two runs in game
+(2026-12-10, open world, out of combat and in a solo fight) measured part of it, and the
+reference marks those lines; a dungeon and a battleground are unmeasured.
 
 - **A value you could not get is never a zero.** Keep four cases apart for every field: withheld
   (secret), no such function, the call raised, or the client's own "nothing".
-- **Your own stats can be secret** (`SecretWhenUnitStatsRestricted` has no unit condition; measured
-  in a battleground). Blizzard's character panel does arithmetic on them untested: don't copy it.
+- **Your own stats are secret in a fight** (`SecretWhenUnitStatsRestricted` has no unit condition;
+  measured in a battleground and in a solo fight in the open world: 21 reads hidden, health and
+  power maximum, resistances and item level still plain). Blizzard's character panel does
+  arithmetic on them untested: don't copy it. To show one anyway: keep the last plain number and
+  mark it as such, and hand the live value straight to `SetFormattedText` (declared to take a
+  secret; a secret printf argument is unmeasured), with no Lua work on it.
 - **Talents are a trait tree**: two `C_Traits` calls give the three tabs and the points in each.
   The Classic talent globals are gone, and a class has one specialization ID.
 - **`GetProfessions()` hands back First Aid in third place**, and `C_TradeSkillUI` can answer 0/0
   for a profession you have (both measured).
-- **An item ID alone is not an item**: a slot can answer an ID with no link and no icon
-  (measured). Count 0 or less as empty and look for the link or the icon.
+- **An item ID alone is not an item**: the empty ammo slot answers 0, not nil (measured). Count 0
+  or less as empty.
 - **Achievements are Legacy challenges**: yours means `completed and wasEarnedByMe`, and the points
   are a trait currency.
 - Changed shapes (`UnitArmor`, `UnitResistance`, `GetSpellCritChance`, `UnitName`'s surname, the

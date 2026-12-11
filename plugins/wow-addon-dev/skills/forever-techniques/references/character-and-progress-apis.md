@@ -6,8 +6,9 @@ wears, its talents, professions and achievements. About 120 functions and events
 
 Status of everything here: **declared** (read in the source), not seen in game, unless a line says
 measured. A missing doc entry proves nothing; a function Blizzard's loaded code calls exists.
-"Measured 2026-12-10" means one run on build 71346, one character, open world, out of combat: a
-fight, a dungeon and a battleground are still unmeasured for everything on this page.
+"Measured 2026-12-10" means two runs on build 71346, one character, open world: out of combat,
+and, where a line says "in a fight", a solo fight. A dungeon and a battleground are still
+unmeasured for everything on this page.
 
 The rule that shapes the whole feature: a value you could not get is never a zero. Keep four cases
 apart for every field: the client **withheld** it (secret), the function is **missing** on this
@@ -22,11 +23,26 @@ rested experience, data not loaded yet). Show a mark for each, not `0` and not a
   `SecretWhenUnitStatsRestricted`. That predicate has no unit condition: being the player doesn't
   exempt you. Measured secret for the player's own character in a battleground (build 70425).
   Measured 2026-12-10: out of combat in the open world `C_Secrets.ShouldUnitStatsBeSecret()` is
-  false and every one of these reads is plain. `C_Secrets.ShouldUnitStatsBeSecret()` is the plain
-  yes/no. Blizzard's own
+  false and every one of these reads is plain. **In a fight it is true and they are secret**, a
+  solo fight against one mob in the open world included: the five primary stats, armor, defense,
+  dodge, parry, block, attack and ranged attack power, spell power, healing, the three crit
+  chances, spell haste and both mana regen values all came back secret. So a character sheet has
+  no numbers of its own for most of a play session unless it plans for this.
+  `C_Secrets.ShouldUnitStatsBeSecret()` is the plain yes/no. Blizzard's own
   character panel compares and subtracts these values because it runs untainted: never copy that
   code into an addon. `UnitResistance` carries the identity predicate instead, so by the docs it
-  stays plain for a player where the stats don't.
+  stays plain for a player where the stats don't (measured in that fight: plain, and so were
+  `UnitHealthMax` and `UnitPowerMax` of the player, the power type and `GetAverageItemLevel`).
+- **Showing a stat the client hides.** Two things that need no hidden value in Lua:
+  - Keep the last plain number. Read while `ShouldUnitStatsBeSecret()` is false, on the stat
+    events (below), and once more when a fight is announced; keep the numbers in memory and show
+    them marked as "last readable", never as current. Don't save them as the character's stats.
+  - Let the engine draw the live one. `FontString:SetFormattedText` and `SetText` are declared to
+    take a secret from addon code (`SecretArguments = "AllowedWhenTainted"`; the text then carries
+    the Text aspect, and its getters hand back secrets). Pass the value straight from the read to
+    the call, guarded: only the `text` argument of `SetFormattedText` is declared, so whether a
+    secret is taken as a `%d` or `%.1f` argument is **not measured yet**. Do no Lua work on the
+    value (no sum, comparison, colour or sort), anchor nothing to that text, read nothing back.
 - **Talents are a trait tree.** `GetNumTalentTabs`, `GetTalentTabInfo`, `GetNumTalents`,
   `GetTalentInfo`, `UnitCharacterPoints` and `GetActiveTalentGroup` are in no file of the build
   (measured 2026-12-10: nil in game, and so is the bare `GetSpecialization`). The route below was
@@ -55,7 +71,8 @@ rested experience, data not loaded yet). Show a mark for each, not `0` and not a
 - `C_TradeSkillUI.GetProfessionInfoBySkillLineID` **can answer level 0 and maximum 0** for a
   profession the character has; Blizzard's own profession book then takes the rank from
   `GetProfessionInfo`. Never show that function's level on its own. Measured 2026-12-10: it
-  answered 0/0 for all five professions of a character with no profession window open.
+  answered 0/0 for all five professions of a character with no profession window open, and an
+  hour later the same five agreed with `GetProfessionInfo`. What fills it in is not known.
 - Skills (weapon skills, Defense, languages) live in `C_SkillInfo.GetNumSkillLines()` and
   `C_SkillInfo.GetSkillLineInfo(index)`, which returns a table (`rank`, `maxRank`, `modifier`,
   `isHeader`, `isCollapsed`, `skillLineCategoryID`, `parentSkillLineID`). The Classic
@@ -100,14 +117,13 @@ rested experience, data not loaded yet). Show a mark for each, not `0` and not a
   Guard each with `type(_G[name]) == "function"`.
 - Inventory slots run 0 (ammo) to 19 (tabard), ranged is 18. `GetInventoryItemID("player", slot)`
   returning nil is an empty slot.
-- **An item ID alone is not an item.** Measured 2026-12-10: of nine slots that answered an ID, one
-  had no link, no icon, no quality and no item level (which slot is not known yet). Count an ID of
-  0 or less as empty, and look for a link or an icon before calling a slot equipped. Blizzard's
-  own panel leaves two slots out for some characters: ammo when `C_PaperDollInfo.AmmoNeeded()` is
-  false (asked when its button loads) and when `UnitUsesAmmo("player")` is false (asked each time
-  the panel opens), ranged when `C_PaperDollInfo.IsRangedSlotShown()` is false. Our reading, not
-  yet seen in game: an ID with neither link nor icon in one of those two slots, on a character the
-  client says doesn't use the slot, is no item; anywhere else it is an item still loading.
+- **An item ID alone is not an item.** Measured 2026-12-10: the empty ammo slot (slot 0) of a
+  character that uses no ammo answers `GetInventoryItemID` with **0**, not nil, and has no link
+  and no icon. Count an ID of 0 or less as empty; an ID above 0 with no name yet is an item still
+  loading. Don't ask the client whether the slot is in use: on a Warlock
+  `C_PaperDollInfo.AmmoNeeded()` answered true while `UnitUsesAmmo("player")` answered false
+  (Blizzard's own panel asks both, at different moments), and
+  `C_PaperDollInfo.IsRangedSlotShown()` answered true.
 - `GetAverageItemLevel()` hands back three values (measured 2026-12-10).
 - `C_Item.GetItemInfo` returns nothing while the item's data isn't loaded:
   `C_Item.RequestLoadItemDataByID(id)`, then `ITEM_DATA_LOAD_RESULT(itemID, success)`.
@@ -139,10 +155,25 @@ rested experience, data not loaded yet). Show a mark for each, not `0` and not a
 `ITEM_DATA_LOAD_RESULT`. Ask `C_EventUtils.IsEventValid(name)` first. Not `CHAT_MSG_SKILL`: its
 text can be secret. `ITEM_DATA_LOAD_RESULT` fires for every addon's item loads: throttle.
 
+For the stats (all in the docs of this build, none restricted; how often each fires in a fight
+is not measured, so throttle): `UNIT_STATS`, `UNIT_ATTACK_POWER`, `UNIT_RANGED_ATTACK_POWER`,
+`UNIT_RESISTANCES`, `UNIT_DEFENSE`, `UNIT_SPELL_HASTE`, `UNIT_MAXHEALTH`, `UNIT_MAXPOWER` (unit
+events), `COMBAT_RATING_UPDATE`, `SPELL_POWER_CHANGED`, `PLAYER_DAMAGE_DONE_MODS`. While
+`ShouldUnitStatsBeSecret()` is true a read on any of them comes back hidden: skip it.
+
+The start of a fight is announced twice. `ADDON_RESTRICTION_STATE_CHANGED(type, state)` is
+declared to fire before a restriction is enforced (state "Activating"), then
+`PLAYER_REGEN_DISABLED`. Whether a stat read is still plain at either is not measured. Inside a
+`PLAYER_REGEN_DISABLED` handler `InCombatLockdown()` is still false: code that says "run now
+unless in combat" runs at once there, so queue it a frame later if it must wait for the end of
+the fight.
+
 ## Still to measure in game
 
-Which identity and stat reads stay plain in a fight, a dungeon and a battleground; which slot
-answers an item ID with no link and no icon, and whether the two ammo answers agree; whether the
+Whether `SetFormattedText` takes a secret stat as a printf argument from addon code; whether a
+stat read is still plain when the restriction is announced; how often the stat events fire in a
+fight; the same reads in a dungeon and a battleground (in a solo fight in the open world identity,
+gear, talents, professions, skills and Legacy read exactly as out of combat); whether the
 completed count of `GetCategoryNumAchievements` is the account's or the character's; whether
 `GetCategoryList` holds only Legacy challenges; whether a folded skill header drops its lines from
 the count.

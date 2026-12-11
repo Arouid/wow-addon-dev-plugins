@@ -4,6 +4,19 @@ Each plugin's `version` in `plugins/<plugin>/.claude-plugin/plugin.json` goes up
 release: Claude Code files an installed plugin by its version, so an update that keeps the same
 number may never reach people who already installed it.
 
+## wow-addon-dev 0.5.35 - 2026-12-11 (Finess's copy)
+
+- `forever-techniques`, `character-and-progress-apis.md` and section 18: a second run in game
+  (build 71346, open world, out of combat and in a solo fight). A character's own stats are
+  secret in any fight (21 reads), while health and power maximum, the resistances, the item level
+  and every other part of a character sheet stay plain. The empty ammo slot answers item ID 0,
+  not nil, and the client's two "is ammo used" answers disagree on a Warlock, so the rule built on
+  them is gone. `C_TradeSkillUI` answered 0/0 early in a session and agreed later. New: two ways
+  to show a hidden stat without a hidden value in Lua (the last plain number, marked as such; the
+  live value handed straight to `SetFormattedText`, declared and not yet measured), the stat
+  events, and the two announcements of a fight with the `InCombatLockdown()` trap inside
+  `PLAYER_REGEN_DISABLED`.
+
 ## wow-addon-dev 0.5.34 - 2026-12-11 (Finess's copy)
 
 - `forever-techniques`, `character-and-progress-apis.md` and section 18: the first measurements
