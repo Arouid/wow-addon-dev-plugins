@@ -93,7 +93,11 @@ the clone `patch-diff` already uses: a typo, a name that only another client has
 survives only as a deprecation shim fails, each with its reason. It can't see names the engine
 defines without any Lua mentioning them, so a global function it can't find is a question
 (`[API?]`, the check stays green) rather than a failure, something to `/dump` in game, and
-`"api": { "known": [...] }` in `addons.json` records the ones that turned out to exist. Tests are
+`"api": { "known": [...] }` in `addons.json` records the ones that turned out to exist. To close that gap, clone the lists the client itself
+dumped ([Ketho/BlizzardInterfaceResources](https://github.com/Ketho/BlizzardInterfaceResources),
+the branch named like your client) into `Documentation/BlizzardInterfaceResources-<branch>`: the
+check reads them as a second source, and when they are from the same build as the UI code, a global
+found in neither fails. Tests are
 plain Lua files in `tests/` that run without the game.
 
 Two more checks read the code against the same clone. Secret flags arithmetic, a comparison or a
@@ -141,6 +145,9 @@ addon its own repository.
 ```
 /wow-addon-dev:patch-diff
 ```
+
+Add `--next` to look ahead instead: when the test realm's branch (`forever_ptr`, `ptr`) carries a
+higher build than live, it reports what the next patch changes for your addons, and marks nothing.
 
 It compares the last build of Blizzard's UI code you reviewed with the latest one
 [Gethe/wow-ui-source](https://github.com/Gethe/wow-ui-source) published for the client your addons
