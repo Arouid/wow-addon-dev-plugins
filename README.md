@@ -109,10 +109,13 @@ an assignment into a Blizzard global, table or named frame. Both give places to 
 take `"known": [...]` or `"skip"` in `addons.json`, per addon or for all of them in a top-level
 `"checks"` block.
 
-Combat is the one you opt into: if your addons wait for the end of a fight through one helper of
-yours, name it (`"combat": { "helper": "MyLib.AfterCombat", "allow": ["MyLib/Queue.lua"] }`) and
-any other place that registers `PLAYER_REGEN_ENABLED` is listed. Without that block it shows
-`[SKIP]` and never fails.
+Combat and cvar are the ones you opt into. If your addons wait for the end of a fight through one
+helper of yours, name it (`"combat": { "helper": "MyLib.AfterCombat", "allow": ["MyLib/Queue.lua"] }`)
+and any other place that registers `PLAYER_REGEN_ENABLED` is listed. With `"cvar": { "allow": [] }`,
+every place that changes a game option while the game runs is listed: Blizzard's handlers for that
+option run inside your call and keep what they store tainted until a `/reload`, so set it at
+`PLAYER_LOGOUT` instead (or through a helper of yours whose file you allow). Without their block
+both show `[SKIP]` and never fail.
 
 `/wow-addon-dev:check --negative` checks the checks: on a throwaway copy of the workspace it plants
 one known break per check (a line Lua 5.1 can't parse, a BOM, a listed file that isn't there, an

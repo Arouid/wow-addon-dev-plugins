@@ -10,6 +10,7 @@ const { ADDON_GATES, testsGate, localePlan, SIZE_DEFAULTS } = require('./gates')
 const { tocFilesOf } = require('./toc');
 const { luaFiles, gateSettings } = require('./workspace');
 const { combatSettings, combatFiles, EVENT } = require('./combat');
+const { cvarSettings, cvarFiles } = require('./cvar');
 
 const MARK = 'PlantedBreak7f3a';
 
@@ -109,6 +110,15 @@ const PLANTS = {
       if (!rel) return null;
       append(ctx, rel, `local ${MARK} = CreateFrame("Frame")\n${MARK}:RegisterEvent("${EVENT}")`);
       return `a frame of its own waiting for ${EVENT}, in ${rel}`;
+    },
+  ],
+  cvar: [
+    (ctx, name) => {
+      const plan = cvarSettings(gateSettings(ctx.ws, name, 'cvar'));
+      const rel = !plan.skip && !plan.error && cvarFiles(ctx, name, plan)[0];
+      if (!rel) return null;
+      append(ctx, rel, `C_CVar.SetCVar("${MARK}", "1")`);
+      return `a game option set mid-session, in ${rel}`;
     },
   ],
 };

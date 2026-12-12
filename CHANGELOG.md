@@ -4,6 +4,20 @@ Each plugin's `version` in `plugins/<plugin>/.claude-plugin/plugin.json` goes up
 release: Claude Code files an installed plugin by its version, so an update that keeps the same
 number may never reach people who already installed it.
 
+## wow-addon-dev 0.5.43 - 2026-12-12 (Finess's copy)
+
+- `check`, new opt-in `cvar` check: in an addon that turns it on (`"cvar": { "allow": [] }` in
+  `addons.json`, or in `checks` for all of them), every place that changes a game option while
+  the game runs: `SetCVar` or `SetCVarBitfield`, the global or `C_CVar`'s, called directly, handed
+  as the first argument of a call (`pcall`, `xpcall`, a guard of the addon's own) or through a
+  local alias. The client tells Blizzard's own code about the change inside that call, so what its
+  handlers store keeps the addon's taint until a `/reload`. A call inside an `if` that compares
+  the event with `"PLAYER_LOGOUT"` or `"ADDON_LOADED"`, in a function named after one of them, or
+  in a function handed to a call that names one is left alone; `allow` lists the files that may
+  set options themselves (same path rules as `combat`), `helper` names the function to use in
+  every line. `--negative` plants a set on the first file read. Skipped, not passed, until an
+  addon opts in.
+
 ## wow-addon-dev 0.5.42 - 2026-12-12 (Finess's copy)
 
 After a red-team pass on the two checks added in 0.5.41 (their blind spots and false alarms):

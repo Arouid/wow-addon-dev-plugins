@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 'use strict';
 // Runs the checks on the workspace's addons: syntax (Lua 5.1), toc, size, locale, api, secret,
-// taint, combat (opt-in), then the tests.
+// taint, combat and cvar (both opt-in), then the tests.
 //
-//   node check.js [addon ...] [--root <workspace>] [--only syntax,toc,size,locale,api,secret,taint,combat,tests] [--negative]
+//   node check.js [addon ...] [--root <workspace>] [--only syntax,toc,size,locale,api,secret,taint,combat,cvar,tests] [--negative]
 //
 // --negative proves the checks themselves: on a throwaway copy, it plants one known break per
 // check and demands that the check turns red (lib/negative.js). Exit code 1 if a break escapes.
@@ -19,9 +19,9 @@ const { loadWorkspace, undeclaredAddons, selectAddons } = require('./lib/workspa
 const { ADDON_GATES, testsGate } = require('./lib/gates');
 const { negativeRun } = require('./lib/negative');
 
-const ALL = ['syntax', 'toc', 'size', 'locale', 'api', 'secret', 'taint', 'combat', 'tests'];
-const NO_LUA = ['toc', 'api', 'secret', 'taint', 'combat'];
-const USAGE = 'Usage: check.js [addon ...] [--root <workspace>] [--only syntax,toc,size,locale,api,secret,taint,combat,tests] [--negative]';
+const ALL = ['syntax', 'toc', 'size', 'locale', 'api', 'secret', 'taint', 'combat', 'cvar', 'tests'];
+const NO_LUA = ['toc', 'api', 'secret', 'taint', 'combat', 'cvar'];
+const USAGE = 'Usage: check.js [addon ...] [--root <workspace>] [--only syntax,toc,size,locale,api,secret,taint,combat,cvar,tests] [--negative]';
 
 function parseArgs(argv) {
   const opts = { names: [], root: process.cwd(), only: ALL, negative: false };

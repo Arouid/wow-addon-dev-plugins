@@ -1,6 +1,6 @@
 ---
 name: workspace
-description: "How a WoW addon workspace set up by wow-addon-dev is organized: addons.json (which folders are addons, the client each one targets, which ones the tools include, the settings of the checks), how a flavor is read from the .toc ## Interface line, what each check of /wow-addon-dev:check catches and how to configure it (Elune, size limits, the locale block, toc parity, your own sources of hidden values, the opt-in combat rule, headless tests), and how to check a Blizzard API against the UI source of the targeted client instead of from memory. Use when adding or renaming an addon, when a folder seems ignored, when a check fails or is skipped, when writing a headless test, or before calling or keeping a Blizzard API."
+description: "How a WoW addon workspace set up by wow-addon-dev is organized: addons.json (which folders are addons, the client each one targets, which ones the tools include, the settings of the checks), how a flavor is read from the .toc ## Interface line, what each check of /wow-addon-dev:check catches and how to configure it (Elune, size limits, the locale block, toc parity, your own sources of hidden values, the opt-in combat and cvar rules, headless tests), and how to check a Blizzard API against the UI source of the targeted client instead of from memory. Use when adding or renaming an addon, when a folder seems ignored, when a check fails or is skipped, when writing a headless test, or before calling or keeping a Blizzard API."
 ---
 
 # WoW addon workspace
@@ -49,8 +49,8 @@ which build and commit, and what wasn't tried. Write a line only after seeing it
 - `flavor`: a key of `flavors`. A list (`["classic_era", "retail"]`) when one addon ships for
   several clients.
 - `active`: `true` puts the addon in the default set of the workspace tools.
-- `size`, `locale`, `tocParity`, `api`, `secret`, `taint`, `combat`: settings of the checks, below.
-- `checks` (at the top, next to `addons`): settings of the `secret`, `taint` and `combat` checks
+- `size`, `locale`, `tocParity`, `api`, `secret`, `taint`, `combat`, `cvar`: settings of the checks, below.
+- `checks` (at the top, next to `addons`): settings of the `secret`, `taint`, `combat` and `cvar` checks
   shared by every addon, for what a library embedded in several of them brings (its helpers that
   hand back hidden values, its one way to wait for the end of a fight). An addon's own block adds
   to it (lists are joined, any other value is the addon's) and `"secret": "skip"` in the addon's
@@ -84,6 +84,7 @@ accepts `//`, `goto` and bitwise operators, which the game rejects.
 | `secret` | a use a secret can't take on the result of a function whose entry in the generated docs carries `SecretReturns` or a `SecretWhen...` tag, of `secretwrap()`, or of a helper the workspace declares under `sources` (below): arithmetic, a comparison or `..` (a comparison with `nil` passes); a truth test on a boolean; a length, a string method or `tonumber` on a string; a table key; a field of a returned table in an operation. Followed directly, through the names it was assigned to (`local a, b = Fn()`, `a = Fn()`), through a local alias (`local UnitHealth = UnitHealth`), `pcall`/`xpcall` and the `guards` (below), and `select(n, Fn())`. A name the file passes to `issecretvalue()` (or `canaccessvalue`, `scrubsecretvalues`..., a local set to one of them, or a name under `tests`) is left alone in that function; a function of the file that passes its first parameter to one counts where its answer is tested (`if`, `not`, `and`...). Needs the UI source clone | `"secret": { "known": ["UnitGUID"], "exclude": ["Data"], "sources": [...], "tests": [...], "guards": [...] }` or `"secret": "skip"` |
 | `taint` | an assignment to a Blizzard global, to a field of a Blizzard table or named frame, or a `function Blizzard:Name()` definition (names Blizzard defines at top level or in XML). `SlashCmdList`, `StaticPopupDialogs`, `UISpecialFrames` and `_G` are meant to be written. Needs the UI source clone | `"taint": { "known": ["UIPanelWindows"] }` or `"taint": "skip"` |
 | `combat` | opt-in: in an addon that names the one helper it waits for the end of a fight through, a registration of `PLAYER_REGEN_ENABLED` (or of `ADDON_RESTRICTION_STATE_CHANGED`, whose state 0 comes just before it) anywhere else: `RegisterEvent`, `RegisterUnitEvent`, any call named `...Register...` (not `Unregister`, `Deregister`, `IsEventRegistered` or `RegisterMessage`), a name under `registers`, or `EventUtil.ContinueAfterAllEvents`, with the event as a literal argument, in a table handed to the call, handed to `pcall`, or in a list looped into the call (written in the loop or kept in a name the loop walks). Skipped, not passed, until configured | `"combat": { "helper": "MyLib.AfterCombat", "allow": ["MyLib/Queue.lua"], "registers": ["MyLib.Listen"] }` or `"combat": "skip"` |
+| `cvar` | opt-in: in an addon that turned it on, a game option changed while the game runs: a call of `SetCVar` or `SetCVarBitfield` (the global or `C_CVar`'s), direct, handed as the first argument of a call (`pcall`, `xpcall`, a guard of the addon's own), or through a local alias (`local set = C_CVar.SetCVar`, `local CV = C_CVar`). A call inside an `if` that compares the event with `"PLAYER_LOGOUT"` or `"ADDON_LOADED"`, in a function named after one of them, or in a function handed to a call that names one is left alone. Skipped, not passed, until configured | `"cvar": { "allow": ["MyLib/Options.lua"], "helper": "MyLib.SetLater" }` (`"allow": []` is enough to turn it on) or `"cvar": "skip"` |
 | `tests` | a `check(...)` that's false in `tests/test_*.lua`, or a test file that errors | none |
 
 The `api` check reads text, not the running game. It stays quiet about a name the file tests
@@ -152,6 +153,19 @@ written in the file, a `HookScript("OnEvent")` and an `OnUpdate` that polls `InC
 aren't followed. It never runs on an addon that didn't opt in, so put the block on the addons that
 use the helper, or in `checks` for all of them (an addon still on its own handlers then says
 `"combat": "skip"`).
+
+The `cvar` check is for a workspace that changes game options from addon code. When an addon sets
+one while the game runs, the client tells Blizzard's own code inside that very call (the
+`CVAR_UPDATE` event, the options' callback registry, an event of its own for some options), so
+what those handlers store is written in the addon's taint and stays that way until a `/reload`;
+a protected action that reads it later can be blocked, out of combat too. The sure moment is
+`PLAYER_LOGOUT`, which a `/reload` fires as well: the change applies at the next login. At the
+addon's own load it helps only for an option no Blizzard code that loaded earlier listens to
+already. `allow` lists the files that may set an option themselves (the addon's own helper that
+waits for logout, a probe that restores what it changed), with the same path rules as `combat`;
+`helper` only names that function in every line; `exclude` leaves folders out, `Libs` always. An
+alias kept in a table field, a setter reached through a string and Blizzard's Settings API
+aren't followed. Like `combat`, it never runs on an addon that didn't opt in.
 
 `check.js --negative` proves the checks rather than the code: it needs a green run, then plants
 one known break per check on a temp copy and reports `[CAUGHT]`, `[ESCAPED]` (exit code 1: the
