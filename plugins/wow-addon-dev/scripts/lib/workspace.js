@@ -37,7 +37,7 @@ function selectAddons(ws, names) {
 
 const isBlock = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
 
-// The settings of one check (secret, taint, combat) for one addon: the workspace's own block,
+// The settings of one check (secret, taint, combat, cvar) for one addon: the workspace's own block,
 // "checks": { "<check>": {...} } at the top of addons.json, then the addon's entry on top of it
 // (lists are joined, any other value is the addon's). "skip" in the addon's entry wins.
 function gateSettings(ws, name, gate) {

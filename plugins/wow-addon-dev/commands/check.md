@@ -1,6 +1,6 @@
 ---
 description: "Run the addon checks on the workspace: Lua 5.1 syntax (as the game parses it), .toc files (BOM, same Lua files in every .toc), file and function size, missing translations, Blizzard names that aren't in the UI source of the targeted client, operations on possibly secret values, writes into Blizzard's tables, an addon waiting for the end of a fight outside its helper (opt-in), and the headless tests in tests/. With --negative, proves the checks themselves by planting one break per check. With no argument, checks every addon marked active in addons.json."
-argument-hint: "[addon ...] [--only syntax,toc,size,locale,api,secret,taint,combat,tests] [--negative]"
+argument-hint: "[addon ...] [--only syntax,toc,size,locale,api,secret,taint,combat,cvar,tests] [--negative]"
 allowed-tools: Bash(node:*)
 ---
 
@@ -45,6 +45,10 @@ Then:
    opted into one helper for the end of a fight: move that work into the helper the line names, or
    add the file to `"combat": { "allow": [...] }` with the user's go. `[SKIP] combat ... not
    configured` is the normal state of an addon that never opted in: mention it once, don't push it.
+   A `cvar` line names a place that changes a game option while the game runs in an addon that
+   opted in: move the change to `PLAYER_LOGOUT` (it then applies at the next login or `/reload`)
+   or into the addon's own helper, or add the file to `"cvar": { "allow": [...] }` with the user's
+   go. `[SKIP] cvar ... not configured` is normal too.
 6. After fixing, run the same command again and report the new verdict.
 
 With `--negative`, the report is about the checks, not the addons: `[CAUGHT]` lines are the

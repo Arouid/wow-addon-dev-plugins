@@ -273,13 +273,14 @@ test('tests: a global set by one test file is gone in the next', needsLua, () =>
   assert.equal(check(root, '--only', 'tests').code, 0);
 });
 
-test('--negative: a break planted for each check that runs is caught; the checks that need the UI source, absent here, and the opt-in combat check are unproven', needsLua, () => {
+test('--negative: a break planted for each check that runs is caught; the checks that need the UI source, absent here, and the opt-in combat and cvar checks are unproven', needsLua, () => {
   const root = workspace();
   const r = check(root, '--negative');
   assert.equal(r.code, 0, r.out);
   for (const gate of ['syntax', 'toc', 'size', 'locale', 'tests']) assert.match(r.out, new RegExp(`\\[CAUGHT\\]\\s+${gate}\\s`));
   assert.match(r.out, /\[UNPROVEN\] api\s+the check is skipped/);
   assert.match(r.out, /\[UNPROVEN\] combat\s+the check is skipped \(not configured/);
-  assert.match(r.out, /6 planted break\(s\) caught\. 4 check\(s\) unproven/);
+  assert.match(r.out, /\[UNPROVEN\] cvar\s+the check is skipped \(not configured/);
+  assert.match(r.out, /6 planted break\(s\) caught\. 5 check\(s\) unproven/);
   assert.equal(check(root).code, 0, 'the workspace itself is untouched');
 });
