@@ -569,3 +569,20 @@ reference marks those lines; a dungeon and a battleground are unmeasured.
 - Changed shapes (`UnitArmor`, `UnitResistance`, `GetSpellCritChance`, `UnitName`'s surname, the
   empty realm), the bare names that are only deprecation shims, and why the `.toc` line, not the
   folder name, says which Blizzard file loads.
+
+## 19. Study runs of 2026-12-11 (build 71346)
+
+Read `references/study-2026-12-11.md` before building a menu, a level colour, a unit tooltip, a
+settings switch for a console variable, or anything that touches Blizzard's settings rows. From
+the 23:00 UTC run (ClassicUA, Umbra Unit Frames, DynamicCam), in our own words:
+
+- **Blizzard's dropdown from addon code works with the taint log off** (measured 2026-12-12): the
+  client crash in `wow-forever-api` is corrected there. `Menu.ModifyMenu` belongs at file load:
+  on a menu already built it runs your function from your own code (declared).
+- **Colour a creature's level from `C_PlayerInfo.GetContentDifficultyCreatureForPlayer(unit)`**, as
+  Blizzard's target frame does: the level formula shows mobs four levels below yellow where the
+  game says green (measured 2026-12-12).
+- A unit tooltip drops added lines unless the owner has `UpdateTooltip` (declared); NPC speech,
+  chat bubbles and some tooltips can hold secrets (reported); the secure group header works on the
+  release client (reported); the gamepad interface shadows 29 console variables, so `SetCVar`
+  shows nothing there (declared); Blizzard's settings rows are pooled (reported).
