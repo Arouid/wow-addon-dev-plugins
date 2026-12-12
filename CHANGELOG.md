@@ -4,6 +4,26 @@ Each plugin's `version` in `plugins/<plugin>/.claude-plugin/plugin.json` goes up
 release: Claude Code files an installed plugin by its version, so an update that keeps the same
 number may never reach people who already installed it.
 
+## wow-addon-dev 0.5.45 - 2026-12-12 (Finess's copy)
+
+- New command `/wow-addon-dev:api-study` and agent `api-researcher`: a study of the client's API
+  surface itself, slice by slice, paired with the `adversarial-researcher`. A survey pass reads a
+  slice of entries with their neighbours and Blizzard's calls and writes a brief; the adversarial
+  pass asks what the engine can draw from the hidden values and which reads might answer plain; a
+  verify pass checks every claim against the source, sorts candidates (display only) from
+  borderline (measured at most, the person decides) and dropped, writes read-only probes and
+  proposes skill edits. Reports go to `docs/research/api-runs/`.
+- New script `scripts/api-study.js` (`index`, `plan`, `show`, `mark`, `slices`, `status`): the
+  ledger `docs/research/apis.tsv` of every documented function, method, event and tagged structure
+  worth studying, read from `Blizzard_APIDocumentationGenerated` with a small parser (no Lua run),
+  in families (`takes-secret`, `never-secret`, `aspects`, `hidden`, `access`, `neighbour`,
+  `restricted`, `no-hook`, `undocumented`), with the build each entry was added, changed or removed
+  in, the tags it had before, and whether the workspace's notes name it. Tags on arguments are kept
+  apart from tags on what comes back (a never-hidden argument is not a plain signal). Optional:
+  wowless's client lists (MIT) add the names the docs leave out and their restricted flags.
+- `adversarial-researcher` may write the section of a run report its caller names; `workspace`
+  says what the ledger holds.
+
 ## wow-addon-dev 0.5.44 - 2026-12-12 (Finess's copy)
 
 - `forever-techniques`: size each button of an engine aura group inside `initializeFrame`. The

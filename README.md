@@ -12,7 +12,9 @@ It's early. There are two plugins.
 `wow-addon-dev` has these commands: `init` turns a folder into an addon workspace, `check` runs the
 checks I use before every commit, `new-addon` creates an addon that passes them from the start,
 `patch-diff` tells you after a patch what changed in Blizzard's UI code and where your addons use
-it, and `study` reads the API and the top addons' code and proposes updates to the skills. It also carries what my sessions read before touching the API (see below).
+it, `study` reads the API and the top addons' code and proposes updates to the skills, and
+`api-study` goes through the API surface itself, one slice at a time, with the adversarial
+researcher. It also carries what my sessions read before touching the API (see below).
 
 `dev-workflow-core` holds the hooks that keep a session honest, on any project, WoW or not: your
 checks run before Claude hands back and a failure sends it back to fix it, files and functions get
@@ -228,6 +230,37 @@ It needs two things, and tells you so if they're missing:
   and `BLIZZARD_CLIENT_SECRET` in the environment or in a `.env` file at the workspace root. Keep
   `.env` git-ignored: the script refuses to read one that git tracks.
 
+## Studying the API surface, with the adversarial researcher
+
+```
+/wow-addon-dev:api-study
+/wow-addon-dev:api-study --slice never-secret --top 20
+/wow-addon-dev:api-study --system DamageMeter
+/wow-addon-dev:api-study --status
+```
+
+`study` learns from other people's addons; `api-study` reads the client itself. Blizzard's generated
+API documentation tags, function by function and field by field, what the client hides from addon
+code and when: a function that takes a hidden value, a field declared never hidden, a widget getter
+sealed once a hidden value went in, a read that raises under a restriction. `scripts/api-study.js
+index` reads every entry of that documentation from your `Documentation/wow-ui-source-<branch>`
+clone into a ledger, `docs/research/apis.tsv`, sorted into families by the question a study asks of
+them, with the build each entry appeared or changed in and whether your notes already name it. The
+client's own lists from [wowless](https://github.com/wowless/wowless) (MIT), when cloned next to it,
+add the names the docs leave out.
+
+A run takes one slice (a new build's changed entries first) and goes through three agents. The
+`api-researcher` reads each entry with its nearest siblings and the places Blizzard's own code calls
+it, and writes a brief. The `adversarial-researcher` asks of the brief what the engine can draw from
+a hidden value with no Lua work on it, and which read might answer plain where its neighbours don't.
+The `api-researcher` then checks every claim against the source line by line, sorts what can be
+built (display only) from what is borderline (a gap in the seal: measured at most, and you decide)
+and what crosses a line (dropped, with the reason), writes the read-only probes to run in game, and
+marks the ledger so the next run starts where this one stopped. The report lands in
+`docs/research/api-runs/`. Nothing in it is measured until you've run the probes.
+
+The ledger works without the agents too: `index`, `plan`, `show <api>`, `mark`, `slices`, `status`.
+
 ## What Claude reads
 
 Skills load when the subject comes up, and agents are helpers Claude can hand a job to:
@@ -251,6 +284,10 @@ Skills load when the subject comes up, and agents are helpers Claude can hand a 
   with the measured fact behind it, plus any new chat line that breaks `chat-output`.
 - The `addon-researcher` agent studies the API and the top addons' code and proposes skill edits
   (see [Studying the API and the top addons](#studying-the-api-and-the-top-addons)).
+- The `adversarial-researcher` agent takes over wherever a value comes back hidden: it looks for a
+  plain signal or a widget that shows the value without reading it, each with a read-only probe.
+- The `api-researcher` agent studies the API surface slice by slice with it (see
+  [Studying the API surface](#studying-the-api-surface-with-the-adversarial-researcher)).
 
 ## Guardrails
 

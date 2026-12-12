@@ -281,6 +281,16 @@ for Forever, `ptr` for retail) when that one carries a higher build, so you see 
 changes for your addons before it ships. It marks nothing. For Forever, the
 `wow-forever-api` skill holds what's been measured so far.
 
+The same clone feeds `/wow-addon-dev:api-study`, which studies the API surface itself rather than
+the code that uses it. `scripts/api-study.js index` reads every entry of
+`Blizzard_APIDocumentationGenerated` with its tags into `docs/research/apis.tsv`, sorted into
+families by what a study asks of them (`takes-secret`, `never-secret`, `aspects`, `hidden`,
+`access`, `neighbour` for an untagged entry among tagged ones, `restricted`, `no-hook`, and
+`undocumented` for names only the client's own lists from wowless carry), and records the build
+each entry was added or changed in, and whether the workspace's notes already name it. `plan`
+gives the next slice, `show <api>` an entry with its nearest siblings and Blizzard's calls,
+`mark` what a run concluded. A new build's changed entries come first in every plan.
+
 ## Habits that saved releases
 
 These hold on every client.
