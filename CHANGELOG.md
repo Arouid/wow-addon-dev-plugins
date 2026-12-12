@@ -4,6 +4,31 @@ Each plugin's `version` in `plugins/<plugin>/.claude-plugin/plugin.json` goes up
 release: Claude Code files an installed plugin by its version, so an update that keeps the same
 number may never reach people who already installed it.
 
+## wow-addon-dev 0.5.42 - 2026-12-12 (Finess's copy)
+
+After a red-team pass on the two checks added in 0.5.41 (their blind spots and false alarms):
+
+- `check`, `secret`: follows a hidden value further: through `pcall`, `xpcall` and a workspace's
+  own guarded calls (`"secret": { "guards": [...] }`), `select(n, Fn())`, a plain assignment
+  (`a = Fn()`) and a local alias (`local UnitHealth = UnitHealth`, `local Lib = ns.MyLib`). Asks
+  more than arithmetic, comparison and `..`: a truth test on a boolean, a length, a string method
+  or `tonumber` on a string, a table key, a field of a returned table in an operation, using the
+  return types of the generated docs (the API index is rebuilt once). Fewer false alarms: a
+  comparison with `nil` passes (allowed on a secret, measured), a name assigned again is let go, a
+  test clears its own function only, a declared test matches by its full name, and a file's own
+  function that hands back a scrubbed copy counts as a test only where its answer is tested.
+- `check`: `"checks": { "<check>": "skip" }` at the top of `addons.json` now turns that check off
+  for every addon without a block of its own (it was ignored without a word).
+- `check`, `combat`: also sees `ADDON_RESTRICTION_STATE_CHANGED` (its state 0 comes just before the
+  end of a fight), a wrapper named under `"registers"`, Blizzard's
+  `EventUtil.ContinueAfterAllEvents`, an event in a table handed to the call, and a list kept in a
+  name and looped into a registration. No longer flags `DeregisterEvent` or `RegisterMessage`.
+  `"allow"` names one file, from the addon's folder or the workspace (it matched any file of that
+  name anywhere).
+- `forever-techniques`: the four loadout reads are measured (they answered out of combat);
+  `issecurevariable` names the addon for a table key too (measured); an aura button setup's error
+  doesn't come back to the caller, and whether the error handler still shows it is unchecked.
+
 ## wow-addon-dev 0.5.41 - 2026-12-12 (Finess's copy)
 
 - `check`, `secret`: knows more sources of hidden values. `secretwrap()` counts as secret (its

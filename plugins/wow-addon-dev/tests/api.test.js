@@ -21,6 +21,7 @@ const DOCS = `local Spell = {
 	Functions = {
 		{ Name = "GetSpellName", Type = "Function" },
 		{ Name = "GetSpellCharges", Type = "Function", SecretWhenCooldownsRestricted = true, Returns = { { Name = "n", Type = "number" } } },
+		{ Name = "GetSpellCooldown", Type = "Function", SecretWhenCooldownsRestricted = true, Arguments = { { Name = "spell", Type = "number" } }, Returns = { { Name = "info", Type = "SpellCooldownInfo" } } },
 	},
 	Events = {
 		{ Name = "SpellsChanged", Type = "Event", LiteralName = "SPELLS_CHANGED" },
@@ -46,7 +47,11 @@ function workspace(code, entry = {}) {
     'UIPanelWindows = {}',
   ].join('\n'));
   write(root, `${ui}/Interface/AddOns/Blizzard_APIDocumentationGenerated/UnitDocumentation.lua`,
-    'local Unit = { Name = "Unit", Type = "System", Functions = { { Name = "UnitHealth", Type = "Function", SecretReturns = true, Arguments = {} } } };');
+    ['local Unit = { Name = "Unit", Type = "System", Functions = {',
+      '{ Name = "UnitHealth", Type = "Function", SecretReturns = true, Arguments = {} },',
+      '{ Name = "UnitName", Type = "Function", SecretWhenUnitNameIdentityRestricted = true, Arguments = { { Name = "unit", Type = "cstring" } }, Returns = { { Name = "name", Type = "cstring" }, { Name = "realm", Type = "cstring" } } },',
+      '{ Name = "UnitIsDeadOrGhost", Type = "Function", SecretReturns = true, Returns = { { Name = "dead", Type = "bool" } } },',
+      '} };'].join('\n'));
   // secretwrap as the client documents it: no Secret... tag on its returns.
   write(root, `${ui}/Interface/AddOns/Blizzard_APIDocumentationGenerated/FrameScriptDocumentation.lua`,
     'local FrameScript = { Name = "FrameScript", Type = "System", Functions = { { Name = "secretwrap", Type = "Function", SecretArguments = "AllowedWhenUntainted", Arguments = {}, Returns = {} } } };');
@@ -398,6 +403,94 @@ test('secret: every name of local a, b = Fn() is followed, until a parameter or 
   assert.match(r.out, /1 place\(s\) to look at/);
 });
 
+test('secret: guarded reads, plain assignments, local aliases and select() are followed; a value assigned again is let go', () => {
+  const r = only(workspace(GOOD + [
+    'local ok, h = pcall(UnitHealth, "target")',
+    'print(h + 1)',
+    'print(ok and 1)',
+    'local cur',
+    'cur = UnitHealth("pet")',
+    'print(cur * 2)',
+    'cur = 5',
+    'print(cur * 2)',
+    'local UnitHealth = UnitHealth',
+    'print(UnitHealth("x") - 1)',
+    'local second = select(2, UnitName("x"))',
+    'print(#second)',
+    'local g, v = ns.Lib.Call(UnitHealth, "x")',
+    'print(v / 2, g and 1)',
+    'local first = select(1, UnitName("x")) .. "!"',
+    '',
+  ].join('\n'), { secret: { guards: ['Lib.Call'] } }), 'secret');
+  assert.equal(r.code, 1, r.out);
+  assert.match(r.out, /Hello\.lua:13 h, the result of pcall\(UnitHealth\), can be a secret value \(SecretReturns\) and is used in an operation/);
+  assert.match(r.out, /Hello\.lua:17 cur, the result of UnitHealth\(\)/);
+  assert.match(r.out, /Hello\.lua:21 the result of UnitHealth\(\)/);
+  assert.match(r.out, /Hello\.lua:23 second, the result of select\(2, UnitName\), can be a secret value \(SecretWhenUnitNameIdentityRestricted\) and has its length taken/);
+  assert.match(r.out, /Hello\.lua:25 v, the result of ns\.Lib\.Call\(UnitHealth\)/);
+  assert.match(r.out, /Hello\.lua:26 the result of select\(1, UnitName\)/);
+  assert.match(r.out, /6 place\(s\) to look at \(forever 1\.60\.1\.99999; 1 guard\(s\) from addons\.json\)/);
+});
+
+test('secret: a boolean in a truth test, a string in a method, tonumber or a key, a field of a returned table; nil comparisons pass', () => {
+  const r = only(workspace(GOOD + [
+    'local dead = UnitIsDeadOrGhost("target")',
+    'if dead then end',
+    'local hp = UnitHealth("target")',
+    'if hp then end',
+    'if hp ~= nil and nil ~= hp then end',
+    'local name = UnitName("target")',
+    'local short = name:sub(1, 3)',
+    'local seen = {}',
+    'seen[name] = true',
+    'local info = C_Spell.GetSpellCooldown(1)',
+    'if info and info.startTime > 0 then end',
+    'local n = tonumber(UnitName("x"))',
+    'if C_Spell.GetSpellCooldown(1).duration == nil then end',
+    'local up = not UnitIsDeadOrGhost("pet")',
+    '',
+  ].join('\n')), 'secret');
+  assert.equal(r.code, 1, r.out);
+  assert.match(r.out, /Hello\.lua:13 dead, the result of UnitIsDeadOrGhost\(\), can be a secret value \(SecretReturns\) and is tested for truth/);
+  assert.match(r.out, /Hello\.lua:18 name, the result of UnitName\(\), .* has a string method called on it/);
+  assert.match(r.out, /Hello\.lua:20 name, the result of UnitName\(\), .* is used as a table key/);
+  assert.match(r.out, /Hello\.lua:22 info, the result of C_Spell\.GetSpellCooldown\(\), .* has a field read in an operation/);
+  assert.match(r.out, /Hello\.lua:23 the result of UnitName\(\), .* is handed to tonumber/);
+  assert.match(r.out, /Hello\.lua:25 the result of UnitIsDeadOrGhost\(\), .* is tested for truth/);
+  assert.match(r.out, /6 place\(s\) to look at/);
+});
+
+test('secret: a test clears its own function only, a scrubber is no test, a declared test matches by its full name; a shared "skip" is honoured', () => {
+  const code = GOOD + [
+    'local hp = UnitHealth("x")',
+    'local function A() if issecretvalue(hp) then return end return hp + 1 end',
+    'local function B() return hp + 2 end',
+    'local function Plain(v) if issecretvalue(v) then return nil end return v end',
+    'local mp = UnitHealth("y")',
+    'local p = Plain(mp)',
+    'print(mp + 1)',
+    'local sp = UnitHealth("z")',
+    'if not Other.IsHidden(sp) and sp > 0 then end',
+    'local IsHidden = Lib.IsHidden',
+    'local ap = UnitHealth("w")',
+    'if not IsHidden(ap) and ap > 0 then end',
+    'local bp = UnitHealth("v")',
+    'if not Plain(bp) then return end',
+    'print(bp + 1)',
+    '',
+  ].join('\n');
+  const r = only(workspace(code, { secret: { tests: ['Lib.IsHidden'] } }), 'secret');
+  assert.equal(r.code, 1, r.out);
+  assert.match(r.out, /Hello\.lua:14 hp, the result of UnitHealth\(\)/);
+  assert.match(r.out, /Hello\.lua:18 mp, the result of UnitHealth\(\)/);
+  assert.match(r.out, /Hello\.lua:20 sp, the result of UnitHealth\(\)/);
+  assert.match(r.out, /3 place\(s\) to look at/);
+  const skipped = only(withChecks(workspace(code), { secret: 'skip' }), 'secret');
+  assert.match(skipped.out, /\[SKIP\] secret\s+"secret": "skip"/);
+  const notList = only(workspace(GOOD, { secret: { guards: 'Lib.Call' } }), 'secret');
+  assert.match(notList.out, /"secret\.guards" must be a list of names/);
+});
+
 const COMBAT = { helper: 'Lib.AfterCombat', allow: ['Lib/Queue.lua'] };
 const WAITERS = GOOD + [
   'f:RegisterEvent("PLAYER_REGEN_ENABLED")',
@@ -446,6 +539,63 @@ test('combat: a workspace-wide block opts every addon in, except one that says "
   assert.match(only(all, 'combat').out, /4 place\(s\) wait for the end of a fight/);
   const out = withChecks(workspace(WAITERS, { combat: 'skip' }), { combat: COMBAT });
   assert.equal(only(out, 'combat').code, 0);
+});
+
+const MORE_WAITERS = GOOD + [
+  'f:DeregisterEvent("PLAYER_REGEN_ENABLED")',
+  'AceEvent:RegisterMessage("PLAYER_REGEN_ENABLED", print)',
+  'local EVENTS = { "PLAYER_REGEN_DISABLED",',
+  '  "PLAYER_REGEN_ENABLED" }',
+  'for _, e in ipairs(EVENTS) do f:RegisterEvent(e) end',
+  'ns.MORE = { "PLAYER_REGEN_ENABLED" }',
+  'for i = 1, #ns.MORE do f:RegisterEvent(ns.MORE[i]) end',
+  'EventUtil.ContinueAfterAllEvents(print, "PLAYER_REGEN_ENABLED")',
+  'f:RegisterEvent("ADDON_RESTRICTION_STATE_CHANGED")',
+  'Listen(f, "PLAYER_REGEN_ENABLED")',
+  'FrameUtil.RegisterFrameForEvents(f, { "PLAYER_REGEN_ENABLED" })',
+  'local QUIET = { "PLAYER_REGEN_ENABLED" }',
+  'for _, e in pairs(QUIET) do print(e) end',
+  'local x = EVENTS',
+  '',
+].join('\n');
+
+test('combat: lists kept in a name, Blizzard\'s waiter, a table handed to the call and the restriction state are caught; Deregister and RegisterMessage are not', () => {
+  const r = only(workspace(MORE_WAITERS, { combat: { helper: 'Lib.AfterCombat' } }), 'combat');
+  assert.equal(r.code, 1, r.out);
+  assert.doesNotMatch(r.out, /Hello\.lua:1[23] /);
+  assert.match(r.out, /Hello\.lua:15 registers PLAYER_REGEN_ENABLED itself \(f:RegisterEvent, in a loop over a list\)/);
+  assert.match(r.out, /Hello\.lua:17 registers PLAYER_REGEN_ENABLED itself \(f:RegisterEvent, in a loop over a list\)/);
+  assert.match(r.out, /Hello\.lua:19 registers PLAYER_REGEN_ENABLED itself \(EventUtil\.ContinueAfterAllEvents\)/);
+  assert.match(r.out, /Hello\.lua:20 registers ADDON_RESTRICTION_STATE_CHANGED \(f:RegisterEvent\), whose state 0 can wait for the end of a fight: go through Lib\.AfterCombat, or allow the file if it only records the state/);
+  assert.match(r.out, /Hello\.lua:22 registers PLAYER_REGEN_ENABLED itself \(FrameUtil\.RegisterFrameForEvents\)/);
+  assert.doesNotMatch(r.out, /Hello\.lua:(21|23|24|25) /);
+  assert.match(r.out, /5 place\(s\) wait for the end of a fight/);
+});
+
+test('combat: "registers" names a wrapper that registers without saying so; a setting it cannot read fails', () => {
+  const r = only(workspace(MORE_WAITERS, { combat: { helper: 'Lib.AfterCombat', registers: ['Lib.Listen'] } }), 'combat');
+  assert.match(r.out, /Hello\.lua:21 registers PLAYER_REGEN_ENABLED itself \(Listen\)/);
+  assert.match(r.out, /6 place\(s\) wait for the end of a fight without Lib\.AfterCombat \(1 file\(s\) read, Lib\.Listen counted as registering\)/);
+  for (const registers of ['Listen', ['not a name'], [3]]) {
+    const bad = only(workspace(GOOD, { combat: { helper: 'Lib.AfterCombat', registers } }), 'combat');
+    assert.equal(bad.code, 1, bad.out);
+    assert.match(bad.out, /"combat\.registers" must be a list of function names/);
+  }
+});
+
+test('combat: an allowed path is one file, in the addon or from the workspace\'s root, never every file of that name', () => {
+  const root = workspace(GOOD, { combat: { helper: 'Lib.AfterCombat', allow: ['Queue.lua'] } });
+  const waits = 'local q = CreateFrame("Frame")\nq:RegisterEvent("PLAYER_REGEN_ENABLED")\n';
+  write(root, 'Hello/Queue.lua', waits);
+  write(root, 'Hello/Lib/Queue.lua', waits);
+  const r = only(root, 'combat');
+  assert.equal(r.code, 1, r.out);
+  assert.match(r.out, /Hello\/Lib\/Queue\.lua:2 registers PLAYER_REGEN_ENABLED itself/);
+  assert.doesNotMatch(r.out, /Hello\/Queue\.lua:/);
+  const both = workspace(GOOD, { combat: { helper: 'Lib.AfterCombat', allow: ['Queue.lua', 'Hello/Lib/Queue.lua'] } });
+  write(both, 'Hello/Queue.lua', waits);
+  write(both, 'Hello/Lib/Queue.lua', waits);
+  assert.equal(only(both, 'combat').code, 0);
 });
 
 test('--negative: the combat check catches its planted break once opted in, and is unproven before', () => {

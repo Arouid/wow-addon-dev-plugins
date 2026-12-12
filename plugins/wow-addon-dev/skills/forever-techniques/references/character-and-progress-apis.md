@@ -150,8 +150,10 @@ rested experience, data not loaded yet). Show a mark for each, not `0` and not a
 
 ## Equipment sets, weapon oils and stones, talent picks, the spell book
 
-Read in the UI source of build 71346 on 2026-12-12: **declared**, none of it run in game yet.
-None of these reads carries `HasRestrictions` or a secret tag; test each value all the same.
+Read in the UI source of build 71346 on 2026-12-12. **Measured** the same day (open world, solo):
+all four reads answered out of combat, and a column built from them was drawn in a fight. Not
+seen yet: a weapon oil or stone on the weapon, an equipment set saved. None of these reads
+carries `HasRestrictions` or a secret tag; test each value all the same.
 
 - **Equipment sets**: `C_EquipmentSet.GetNumEquipmentSets`, `GetEquipmentSetIDs`,
   `GetEquipmentSetInfo(id)` (nine values: name, icon, ID, worn, item counts...), as the character
@@ -214,7 +216,8 @@ the fight.
 
 ## Still to measure in game
 
-The four loadout reads above (whether each answers, and whether any is hidden in a fight); how
+The four loadout reads above in a fight read one by one (whether any is hidden there), with a
+weapon oil on and an equipment set saved; how
 often the stat events fire in a fight with procs and buffs, and whether a number drawn live
 then differs from the remembered one; the same reads in a dungeon and a battleground (in a solo
 fight in the open world identity, gear, talents, professions, skills and Legacy read exactly as

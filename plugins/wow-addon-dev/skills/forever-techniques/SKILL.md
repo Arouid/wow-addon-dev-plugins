@@ -602,10 +602,11 @@ Our own words; each line says how far it is proven.
   mouseover events) and once at the end of a fight. Build it out of combat. A group stamps
   `UntrustedLayoutScriptExecution` on its container: anchor nothing of yours to it unless that
   frame inherits `DisableUntrustedLayoutScriptsTemplate`. Pattern after IceHUD (MIT).
-- **A button setup that raises says nothing.** The container calls `initializeFrame` through
-  `securecallfunction` (`Blizzard_AuraContainerFrameProviders.lua:78-79`), so an error never
-  reaches you and the button stays blank: run your setup in `pcall` and report the first error
-  (declared call site; reported by IceHUD).
+- **A button setup that raises doesn't tell your code.** The container calls `initializeFrame`
+  through `securecallfunction` (`Blizzard_AuraContainerFrameProviders.lua:78-79`), so the error
+  never comes back to the caller and the button stays blank: run your setup in `pcall` and report
+  the first error yourself (declared call site; reported by IceHUD). Whether the game's error
+  handler (the error frame, an error-catching addon) still shows it is not looked at.
 - **A cooldown started before a PC restart can read about 49.7 days ahead** (2^32 milliseconds):
   bring a start more than half that above `GetTime()` back by 2^32 / 1000 seconds before a "time
   left" sum or a timer. Reported by one Forever addon's changelog; unmeasured here.
@@ -614,7 +615,9 @@ Our own words; each line says how far it is proven.
   never into a frame, a time budget per frame, and note the first addon named for each key. Add
   `ADDON_ACTION_BLOCKED` and `ADDON_ACTION_FORBIDDEN`: their payload is the addon's name, then
   the function (`RestrictedActionsDocumentation.lua:75-95`; Blizzard's own handler shows the first
-  as the addon). Declared; idea after Forever++ (MIT). Whether `issecurevariable` names an addon
-  for a table key, not only a global, is unmeasured.
+  as the addon). Idea after Forever++ (MIT). **Measured** 2026-12-12 (open world, one session):
+  `issecurevariable(table, key)` names the addon for a key of a Blizzard table, not only for a
+  global: it named two other addons on keys of the world map's tables, written before ours
+  loaded, and nothing was blocked. A key written before your addon loads is someone else's.
 - Equipment sets, weapon oils and stones, talent picks and the spell book's layout: read
   `references/character-and-progress-apis.md` (declared).

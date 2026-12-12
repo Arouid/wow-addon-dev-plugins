@@ -54,7 +54,8 @@ which build and commit, and what wasn't tried. Write a line only after seeing it
   shared by every addon, for what a library embedded in several of them brings (its helpers that
   hand back hidden values, its one way to wait for the end of a fight). An addon's own block adds
   to it (lists are joined, any other value is the addon's) and `"secret": "skip"` in the addon's
-  entry still turns that check off for it.
+  entry still turns that check off for it. `"checks": { "secret": "skip" }` turns it off for every
+  addon that doesn't set a block of its own.
 - `flavors.<flavor>.addonsPath`: the game's `Interface/AddOns` folder for that client. With it,
   `/wow-addon-dev:link` (and `new-addon`) link addon folders into the game: a junction on Windows,
   a symlink elsewhere, so the game loads the copy you edit. `link.js --set-path <folder> --flavor
@@ -80,9 +81,9 @@ accepts `//`, `goto` and bitwise operators, which the game rejects.
 | `size` | a file over 500 lines or a function over 60 | `"size": { "maxFile": 500, "maxFunc": 60, "exclude": ["Data"] }`; `Libs`, `Locale`, `Locales` are always left out |
 | `locale` | a key the code uses through `L["..."]` that an overlay lacks, a `%s`/`%d` mismatch, overlays that don't hold the same keys | the `locale` block below; without it the addon is skipped, not passed |
 | `api` | a Blizzard name the code calls (global function, `:Method()`, `C_X.Func`, `Enum.X`, a literal event in `RegisterEvent`, a literal template in `CreateFrame`) that the UI source clone of the addon's client (`Documentation/wow-ui-source-<branch>`) doesn't have in code that client loads: not found at all, only in a `Blizzard_Deprecated*` shim, or only in another client's folders. Skipped, with the clone command, when the clone isn't there | `"api": { "known": ["Name", "C_X.Func", "EVENT_NAME"], "exclude": ["Data"] }` or `"api": "skip"`; `Libs` is always left out |
-| `secret` | arithmetic, a comparison or `..` on the result of a function whose entry in the generated docs carries `SecretReturns` or a `SecretWhen...` tag, of `secretwrap()`, or of a helper the workspace declares under `sources` (below), used directly or through the locals it was assigned to (`local a, b = Fn()` follows both). A local the file passes to `issecretvalue()` (or `canaccessvalue`, `scrubsecretvalues`..., a local set to one of them, a function of the file that passes its first parameter to one, or a name under `tests`) is left alone. Needs the UI source clone | `"secret": { "known": ["UnitGUID"], "exclude": ["Data"], "sources": [...], "tests": [...] }` or `"secret": "skip"` |
+| `secret` | a use a secret can't take on the result of a function whose entry in the generated docs carries `SecretReturns` or a `SecretWhen...` tag, of `secretwrap()`, or of a helper the workspace declares under `sources` (below): arithmetic, a comparison or `..` (a comparison with `nil` passes); a truth test on a boolean; a length, a string method or `tonumber` on a string; a table key; a field of a returned table in an operation. Followed directly, through the names it was assigned to (`local a, b = Fn()`, `a = Fn()`), through a local alias (`local UnitHealth = UnitHealth`), `pcall`/`xpcall` and the `guards` (below), and `select(n, Fn())`. A name the file passes to `issecretvalue()` (or `canaccessvalue`, `scrubsecretvalues`..., a local set to one of them, or a name under `tests`) is left alone in that function; a function of the file that passes its first parameter to one counts where its answer is tested (`if`, `not`, `and`...). Needs the UI source clone | `"secret": { "known": ["UnitGUID"], "exclude": ["Data"], "sources": [...], "tests": [...], "guards": [...] }` or `"secret": "skip"` |
 | `taint` | an assignment to a Blizzard global, to a field of a Blizzard table or named frame, or a `function Blizzard:Name()` definition (names Blizzard defines at top level or in XML). `SlashCmdList`, `StaticPopupDialogs`, `UISpecialFrames` and `_G` are meant to be written. Needs the UI source clone | `"taint": { "known": ["UIPanelWindows"] }` or `"taint": "skip"` |
-| `combat` | opt-in: in an addon that names the one helper it waits for the end of a fight through, a registration of `PLAYER_REGEN_ENABLED` anywhere else: `RegisterEvent`, `RegisterUnitEvent` or any call named `...Register...` with the event as a literal argument, the same handed to `pcall`, or a `for _, e in ipairs({ ..., "PLAYER_REGEN_ENABLED" }) do` loop that registers `e`. Skipped, not passed, until configured | `"combat": { "helper": "MyLib.AfterCombat", "allow": ["MyLib/Queue.lua"] }` or `"combat": "skip"` |
+| `combat` | opt-in: in an addon that names the one helper it waits for the end of a fight through, a registration of `PLAYER_REGEN_ENABLED` (or of `ADDON_RESTRICTION_STATE_CHANGED`, whose state 0 comes just before it) anywhere else: `RegisterEvent`, `RegisterUnitEvent`, any call named `...Register...` (not `Unregister`, `Deregister`, `IsEventRegistered` or `RegisterMessage`), a name under `registers`, or `EventUtil.ContinueAfterAllEvents`, with the event as a literal argument, in a table handed to the call, handed to `pcall`, or in a list looped into the call (written in the loop or kept in a name the loop walks). Skipped, not passed, until configured | `"combat": { "helper": "MyLib.AfterCombat", "allow": ["MyLib/Queue.lua"], "registers": ["MyLib.Listen"] }` or `"combat": "skip"` |
 | `tests` | a `check(...)` that's false in `tests/test_*.lua`, or a test file that errors | none |
 
 The `api` check reads text, not the running game. It stays quiet about a name the file tests
@@ -102,14 +103,20 @@ list. For
 a "not found", `/dump Name` in game first, and add it to `api.known` only when it exists there (with
 the user's go, like any edit of `addons.json` that turns a failure off).
 
-The `secret` check follows a local in file order, from the call that set it to the next statement
-that declares the same name again (a new `local`, a loop variable, a parameter), never across
-files. Two settings teach it what your own code hands back:
+The `secret` check follows a name in file order, from the call that set it to the next statement
+that declares or assigns the same name again (a new `local`, a loop variable, a parameter, `a =`),
+never across files. Its return types come from the generated docs: a truth test is asked of a
+boolean only (a secret number passes one in game, a secret boolean raises), a length or a string
+method of a string, a field of a table; a declared source or `secretwrap()` has no declared type
+and is asked all of them. Not followed: a value saved into a table or into saved
+variables, the fields of rows inside a returned list, a value handed to a function of yours and
+used there. Three settings teach it what your own code hands back:
 
 ```json
 "secret": {
   "sources": ["MyLib.Pick", { "name": "MyLib.LiveStat", "results": [2, 3, 4] }],
-  "tests": ["MyLib.IsSecret"]
+  "tests": ["MyLib.IsSecret"],
+  "guards": ["MyLib.Call"]
 }
 ```
 
@@ -117,11 +124,15 @@ files. Two settings teach it what your own code hands back:
   (a stat for a font string, an answer the engine picked). A name alone says every result may be
   secret; `results` lists the positions that may be, counted from 1, so a plain first result (a
   format string, an ok flag) isn't followed. A source matches a call written with that name or
-  ending with it (`ns.MyLib.Pick(...)` matches `MyLib.Pick`); a call through another local name
-  (`local Pick = MyLib.Pick`) needs that name listed too. A line it finds says
+  ending with it (`ns.MyLib.Pick(...)` matches `MyLib.Pick`), also through a local alias
+  (`local Pick = MyLib.Pick`, `local Lib = ns.MyLib`). A line it finds says
   `("secret.sources" in addons.json)` where a documented function shows its tag.
-- `tests`: helpers that answer "is this secret?" like `issecretvalue` does; matched by their last
-  name (`MyLib.IsSecret` also covers a local `IsSecret`).
+- `tests`: helpers that answer "is this secret?" like `issecretvalue` does; matched by their full
+  name, a call ending with it, or a local alias of it (`local IsSecret = MyLib.IsSecret`). Another
+  function that happens to be called `IsSecret` is not a test.
+- `guards`: helpers that call the function they are handed and give back a success flag first,
+  like `pcall` (which is always followed, with `xpcall`): `MyLib.Call(UnitHealth, "target")` is
+  then read as `UnitHealth("target")` with its results one place on.
 
 List a helper only when its own comment or code says it may hand back a hidden value: a generic
 wrapper such as a guarded call returns whatever it calls, and listing it turns every use into a
@@ -132,9 +143,12 @@ that runs, once the fight is over, what a fight forbids): every extra handler of
 one more place to keep right, and when several of them fire at once nothing decides which goes
 first. `helper` is the function to use instead,
 named in every line; `allow` lists the files that may register the event themselves (the helper's
-own), matched against the end of the path, without case (`"Queue.lua"` allows every file of that
-name, `"MyLib/Queue.lua"` one); `exclude` leaves folders out like the other checks, `Libs` always.
-A list of events kept in a variable or a table defined elsewhere, and a `HookScript("OnEvent")`,
+own, a probe that only records when it fires), each one path from the addon's folder or from the
+workspace, without case (`"Queue.lua"` is `<Addon>/Queue.lua` only, `"MyLib/Queue.lua"` or
+`"<Addon>/MyLib/Queue.lua"` that file); `registers` names wrappers that register an event without
+"register" in their name (matched by last name); `exclude` leaves folders out like the other
+checks, `Libs` always. An event name kept in a variable, a list built other than as a table
+written in the file, a `HookScript("OnEvent")` and an `OnUpdate` that polls `InCombatLockdown()`
 aren't followed. It never runs on an addon that didn't opt in, so put the block on the addons that
 use the helper, or in `checks` for all of them (an addon still on its own handlers then says
 `"combat": "skip"`).

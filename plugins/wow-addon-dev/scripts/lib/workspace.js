@@ -44,6 +44,8 @@ function gateSettings(ws, name, gate) {
   const own = (ws.addons[name] || {})[gate];
   if (own === 'skip') return 'skip';
   const checks = ws.manifest && ws.manifest.checks;
+  // A workspace-wide "skip" switches the check off for every addon that doesn't set its own block.
+  if (isBlock(checks) && checks[gate] === 'skip' && !isBlock(own)) return 'skip';
   const shared = isBlock(checks) && isBlock(checks[gate]) ? checks[gate] : {};
   const out = {};
   for (const [key, value] of Object.entries(shared)) out[key] = Array.isArray(value) ? value.slice() : value;
