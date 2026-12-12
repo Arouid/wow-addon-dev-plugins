@@ -1,5 +1,6 @@
 'use strict';
-// The api check and negative mode, on a made-up UI source: no clone and no Lua needed.
+// The api, secret, taint and combat checks and negative mode, on a made-up UI source: no clone
+// and no Lua needed.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
@@ -46,6 +47,9 @@ function workspace(code, entry = {}) {
   ].join('\n'));
   write(root, `${ui}/Interface/AddOns/Blizzard_APIDocumentationGenerated/UnitDocumentation.lua`,
     'local Unit = { Name = "Unit", Type = "System", Functions = { { Name = "UnitHealth", Type = "Function", SecretReturns = true, Arguments = {} } } };');
+  // secretwrap as the client documents it: no Secret... tag on its returns.
+  write(root, `${ui}/Interface/AddOns/Blizzard_APIDocumentationGenerated/FrameScriptDocumentation.lua`,
+    'local FrameScript = { Name = "FrameScript", Type = "System", Functions = { { Name = "secretwrap", Type = "Function", SecretArguments = "AllowedWhenUntainted", Arguments = {}, Returns = {} } } };');
   write(root, `${ui}/Interface/AddOns/Blizzard_Frames/Shared/Frames.xml`, '<Ui><Frame name="BackdropTemplate" virtual="true"/><Frame name="PlayerFrame"/></Ui>');
   write(root, `${ui}/Interface/AddOns/Blizzard_Frames/Classic/Old.lua`, 'local x = GetSpellInfo(1)');
   write(root, `${ui}/Interface/AddOns/Blizzard_DeprecatedChat/Shim.lua`, 'function SendChatMessage(...) end');
@@ -318,4 +322,136 @@ test('--negative: the secret and taint checks catch their planted breaks', () =>
   assert.equal(r.code, 0, r.out);
   assert.match(r.out, /\[CAUGHT\]\s+secret\s+arithmetic on a health value/);
   assert.match(r.out, /\[CAUGHT\]\s+taint\s+a field written on Blizzard's UIParent/);
+});
+
+// addons.json with a workspace-wide "checks" block added.
+function withChecks(root, checks) {
+  const file = path.join(root, 'addons.json');
+  const manifest = JSON.parse(fs.readFileSync(file, 'utf8'));
+  manifest.checks = checks;
+  fs.writeFileSync(file, JSON.stringify(manifest));
+  return root;
+}
+
+const SOURCES = { sources: [{ name: 'Kit.Stat', results: [2] }, 'Lib.Pick'], tests: ['Lib.IsHidden'] };
+const SOURCED = GOOD + [
+  'local w = secretwrap(5) + 1',
+  'local piece, v = ns.Kit.Stat("armor")',
+  'local a = v * 2',
+  'local b = piece .. "!"',
+  'local alpha = ns.Lib.Pick(true, 1, 0)',
+  'if alpha > 0 then end',
+  'local hp = Lib.Pick(true, 1, 0)',
+  'if not Lib.IsHidden(hp) and hp > 0 then end',
+  'function Lib.Pick(cond, x, y) return x + 1 end',
+  '',
+].join('\n');
+
+test('secret: secretwrap counts as secret; so do the sources addons.json declares, at the results it names', () => {
+  const bad = only(workspace(SOURCED, { secret: SOURCES }), 'secret');
+  assert.equal(bad.code, 1, bad.out);
+  assert.match(bad.out, /Hello\.lua:12 the result of secretwrap\(\), can be a secret value \(always\)/);
+  assert.match(bad.out, /Hello\.lua:14 v, the result of ns\.Kit\.Stat\(\), can be a secret value \("secret\.sources" in addons\.json\)/);
+  assert.match(bad.out, /Hello\.lua:17 alpha, the result of ns\.Lib\.Pick\(\)/);
+  assert.match(bad.out, /3 place\(s\) to look at \(forever 1\.60\.1\.99999; 2 source\(s\) and 1 test\(s\) from addons\.json\)/);
+  // Without the setting only secretwrap is known; "known" silences a declared source by its name.
+  const plain = only(workspace(SOURCED), 'secret');
+  assert.match(plain.out, /1 place\(s\) to look at \(forever 1\.60\.1\.99999\)/);
+  const known = only(workspace(SOURCED, { secret: Object.assign({ known: ['secretwrap', 'Kit.Stat', 'ns.Lib.Pick'] }, SOURCES) }), 'secret');
+  assert.equal(known.code, 0, known.out);
+});
+
+test('secret: a workspace-wide "checks" block applies to every addon, joined with its own; "skip" still wins', () => {
+  // The addon declares Kit.Stat again with every result: the two declarations add up.
+  const shared = only(withChecks(workspace(SOURCED, { secret: { sources: ['Kit.Stat'] } }), { secret: SOURCES }), 'secret');
+  assert.match(shared.out, /4 place\(s\) to look at \(forever 1\.60\.1\.99999; 2 source\(s\) and 1 test\(s\) from addons\.json\)/);
+  assert.match(shared.out, /Hello\.lua:15 piece, the result of ns\.Kit\.Stat\(\)/);
+  const skipped = only(withChecks(workspace(SOURCED, { secret: 'skip' }), { secret: SOURCES }), 'secret');
+  assert.match(skipped.out, /\[SKIP\] secret\s+"secret": "skip"/);
+});
+
+test('secret: a setting it cannot read fails instead of passing', () => {
+  const notList = only(workspace(GOOD, { secret: { sources: 'Lib.Pick' } }), 'secret');
+  assert.equal(notList.code, 1);
+  assert.match(notList.out, /"secret\.sources" must be a list of names/);
+  const badEntry = only(workspace(GOOD, { secret: { sources: [{ name: 'Lib.Pick', results: [0] }] } }), 'secret');
+  assert.match(badEntry.out, /"secret\.sources" entry 1 isn't a name/);
+});
+
+test('secret: every name of local a, b = Fn() is followed, until a parameter or a local declares it again; wrappers of issecretvalue are tests', () => {
+  const r = only(workspace(GOOD + [
+    'local cur, top = UnitHealth("pet")',
+    'print(top + 1)',
+    'local function Show(cur) return cur + 1 end',
+    'local isHidden = issecretvalue or function() return false end',
+    'local function Hidden(v) return issecretvalue ~= nil and issecretvalue(v) == true end',
+    'local hp = UnitHealth("pet")',
+    'local mp = UnitHealth("pet")',
+    'if not isHidden(hp) and hp > 1 then end',
+    'if not Hidden(mp) and mp > 1 then end',
+    'local first, other = UnitHealth("pet"), 2',
+    'print(other + 1)',
+    '',
+  ].join('\n')), 'secret');
+  assert.equal(r.code, 1, r.out);
+  assert.match(r.out, /Hello\.lua:13 top, the result of UnitHealth\(\)/);
+  assert.match(r.out, /1 place\(s\) to look at/);
+});
+
+const COMBAT = { helper: 'Lib.AfterCombat', allow: ['Lib/Queue.lua'] };
+const WAITERS = GOOD + [
+  'f:RegisterEvent("PLAYER_REGEN_ENABLED")',
+  'ns:RegisterEventSafe(f, "PLAYER_REGEN_ENABLED")',
+  'pcall(f.RegisterEvent, f, "PLAYER_REGEN_ENABLED")',
+  'for _, e in ipairs({ "PLAYER_REGEN_DISABLED",',
+  '    "PLAYER_REGEN_ENABLED" }) do',
+  '  if C_EventUtils.IsEventValid(e) then f:RegisterUnitEvent(e, "player") end',
+  'end',
+  'f:UnregisterEvent("PLAYER_REGEN_ENABLED")',
+  'if f:IsEventRegistered("PLAYER_REGEN_ENABLED") then end',
+  'f:SetScript("OnEvent", function(_, event) if event == "PLAYER_REGEN_ENABLED" then end end)',
+  'for _, e in ipairs({ "PLAYER_REGEN_ENABLED" }) do print(e) end',
+  'local LIST = { "PLAYER_REGEN_ENABLED" }',
+  '',
+].join('\n');
+
+test('combat: skipped, cleanly, until the addon opts in; "skip" and a block without a helper are told apart', () => {
+  const off = only(workspace(WAITERS), 'combat');
+  assert.equal(off.code, 0, off.out);
+  assert.match(off.out, /\[SKIP\] combat\s+not configured \(optional\)/);
+  assert.match(only(workspace(WAITERS, { combat: 'skip' }), 'combat').out, /\[SKIP\] combat\s+"combat": "skip" in addons\.json/);
+  const noHelper = only(workspace(WAITERS, { combat: { allow: ['Lib/Queue.lua'] } }), 'combat');
+  assert.equal(noHelper.code, 1);
+  assert.match(noHelper.out, /"combat" needs a "helper"/);
+});
+
+test('combat: an addon that opted in fails on its own PLAYER_REGEN_ENABLED, outside the allowed files', () => {
+  const root = workspace(WAITERS, { combat: COMBAT });
+  write(root, 'Hello/Lib/Queue.lua', 'local q = CreateFrame("Frame")\nq:RegisterEvent("PLAYER_REGEN_ENABLED")\n');
+  write(root, 'Hello/Libs/Other/Other.lua', 'local o = CreateFrame("Frame")\no:RegisterEvent("PLAYER_REGEN_ENABLED")\n');
+  const r = only(root, 'combat');
+  assert.equal(r.code, 1, r.out);
+  assert.match(r.out, /Hello\/Hello\.lua:12 registers PLAYER_REGEN_ENABLED itself \(f:RegisterEvent\): wait for the end of the fight through Lib\.AfterCombat/);
+  assert.match(r.out, /Hello\.lua:13 registers PLAYER_REGEN_ENABLED itself \(ns:RegisterEventSafe\)/);
+  assert.match(r.out, /Hello\.lua:14 registers PLAYER_REGEN_ENABLED itself \(pcall\(f\.RegisterEvent, \.\.\.\)\)/);
+  assert.match(r.out, /Hello\.lua:16 registers PLAYER_REGEN_ENABLED itself \(f:RegisterUnitEvent, in a loop over a list\)/);
+  assert.match(r.out, /4 place\(s\) wait for the end of a fight without Lib\.AfterCombat \(1 file\(s\) read, Lib\/Queue\.lua allowed\)/);
+  assert.doesNotMatch(r.out, /Queue\.lua:|Other\.lua:/);
+  const clean = workspace(GOOD + 'Lib.AfterCombat("hello", print)\n', { combat: COMBAT });
+  assert.match(only(clean, 'combat').out, /\[OK\]\s+combat\s+no PLAYER_REGEN_ENABLED outside Lib\.AfterCombat/);
+});
+
+test('combat: a workspace-wide block opts every addon in, except one that says "skip"', () => {
+  const all = withChecks(workspace(WAITERS), { combat: COMBAT });
+  assert.match(only(all, 'combat').out, /4 place\(s\) wait for the end of a fight/);
+  const out = withChecks(workspace(WAITERS, { combat: 'skip' }), { combat: COMBAT });
+  assert.equal(only(out, 'combat').code, 0);
+});
+
+test('--negative: the combat check catches its planted break once opted in, and is unproven before', () => {
+  const on = only(workspace(GOOD, { combat: COMBAT }), 'combat', '--negative');
+  assert.equal(on.code, 0, on.out);
+  assert.match(on.out, /\[CAUGHT\]\s+combat\s+a frame of its own waiting for PLAYER_REGEN_ENABLED/);
+  const off = only(workspace(GOOD), 'combat', '--negative');
+  assert.match(off.out, /\[UNPROVEN\] combat\s+the check is skipped/);
 });

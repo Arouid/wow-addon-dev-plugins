@@ -1,5 +1,5 @@
 'use strict';
-// The checks (api lives in api.js, secret and taint in hazards.js). Each returns { gate, status: 'ok' | 'fail' | 'skip', summary, lines }.
+// The checks (api lives in api.js, secret and taint in hazards.js, combat in combat.js). Each returns { gate, status: 'ok' | 'fail' | 'skip', summary, lines }.
 // ctx = { root, ws, lua, scratch } (see check.js).
 
 const fs = require('fs');
@@ -9,6 +9,7 @@ const { luaFiles, globFiles } = require('./workspace');
 const { runLua, luaValue } = require('./lua');
 const { apiGate } = require('./api');
 const { secretGate, taintGate } = require('./hazards');
+const { combatGate } = require('./combat');
 
 const SIZE_DEFAULTS = { maxFile: 500, maxFunc: 60, exclude: ['Libs', 'Locale', 'Locales'] };
 
@@ -174,6 +175,6 @@ function testsGate(ctx) {
   return fromLua('tests', r, (l) => /^\s*FAIL\b/.test(l));
 }
 
-const ADDON_GATES = { syntax: syntaxGate, toc: tocGate, size: sizeGate, locale: localeGate, api: apiGate, secret: secretGate, taint: taintGate };
+const ADDON_GATES = { syntax: syntaxGate, toc: tocGate, size: sizeGate, locale: localeGate, api: apiGate, secret: secretGate, taint: taintGate, combat: combatGate };
 
 module.exports = { ADDON_GATES, testsGate, localePlan, SIZE_DEFAULTS };

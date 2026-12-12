@@ -1,6 +1,6 @@
 ---
 name: workspace
-description: "How a WoW addon workspace set up by wow-addon-dev is organized: addons.json (which folders are addons, the client each one targets, which ones the tools include, the settings of the checks), how a flavor is read from the .toc ## Interface line, what each check of /wow-addon-dev:check catches and how to configure it (Elune, size limits, the locale block, toc parity, headless tests), and how to check a Blizzard API against the UI source of the targeted client instead of from memory. Use when adding or renaming an addon, when a folder seems ignored, when a check fails or is skipped, when writing a headless test, or before calling or keeping a Blizzard API."
+description: "How a WoW addon workspace set up by wow-addon-dev is organized: addons.json (which folders are addons, the client each one targets, which ones the tools include, the settings of the checks), how a flavor is read from the .toc ## Interface line, what each check of /wow-addon-dev:check catches and how to configure it (Elune, size limits, the locale block, toc parity, your own sources of hidden values, the opt-in combat rule, headless tests), and how to check a Blizzard API against the UI source of the targeted client instead of from memory. Use when adding or renaming an addon, when a folder seems ignored, when a check fails or is skipped, when writing a headless test, or before calling or keeping a Blizzard API."
 ---
 
 # WoW addon workspace
@@ -49,7 +49,12 @@ which build and commit, and what wasn't tried. Write a line only after seeing it
 - `flavor`: a key of `flavors`. A list (`["classic_era", "retail"]`) when one addon ships for
   several clients.
 - `active`: `true` puts the addon in the default set of the workspace tools.
-- `size`, `locale`, `tocParity`: settings of the checks, below.
+- `size`, `locale`, `tocParity`, `api`, `secret`, `taint`, `combat`: settings of the checks, below.
+- `checks` (at the top, next to `addons`): settings of the `secret`, `taint` and `combat` checks
+  shared by every addon, for what a library embedded in several of them brings (its helpers that
+  hand back hidden values, its one way to wait for the end of a fight). An addon's own block adds
+  to it (lists are joined, any other value is the addon's) and `"secret": "skip"` in the addon's
+  entry still turns that check off for it.
 - `flavors.<flavor>.addonsPath`: the game's `Interface/AddOns` folder for that client. With it,
   `/wow-addon-dev:link` (and `new-addon`) link addon folders into the game: a junction on Windows,
   a symlink elsewhere, so the game loads the copy you edit. `link.js --set-path <folder> --flavor
@@ -75,8 +80,9 @@ accepts `//`, `goto` and bitwise operators, which the game rejects.
 | `size` | a file over 500 lines or a function over 60 | `"size": { "maxFile": 500, "maxFunc": 60, "exclude": ["Data"] }`; `Libs`, `Locale`, `Locales` are always left out |
 | `locale` | a key the code uses through `L["..."]` that an overlay lacks, a `%s`/`%d` mismatch, overlays that don't hold the same keys | the `locale` block below; without it the addon is skipped, not passed |
 | `api` | a Blizzard name the code calls (global function, `:Method()`, `C_X.Func`, `Enum.X`, a literal event in `RegisterEvent`, a literal template in `CreateFrame`) that the UI source clone of the addon's client (`Documentation/wow-ui-source-<branch>`) doesn't have in code that client loads: not found at all, only in a `Blizzard_Deprecated*` shim, or only in another client's folders. Skipped, with the clone command, when the clone isn't there | `"api": { "known": ["Name", "C_X.Func", "EVENT_NAME"], "exclude": ["Data"] }` or `"api": "skip"`; `Libs` is always left out |
-| `secret` | arithmetic, a comparison or `..` on the result of a function whose entry in the generated docs carries `SecretReturns` or a `SecretWhen...` tag, used directly or through the local it was assigned to. A local the file passes to `issecretvalue()` (or `canaccessvalue`, `scrubsecretvalues`...) is left alone. Needs the UI source clone | `"secret": { "known": ["UnitGUID"], "exclude": ["Data"] }` or `"secret": "skip"` |
+| `secret` | arithmetic, a comparison or `..` on the result of a function whose entry in the generated docs carries `SecretReturns` or a `SecretWhen...` tag, of `secretwrap()`, or of a helper the workspace declares under `sources` (below), used directly or through the locals it was assigned to (`local a, b = Fn()` follows both). A local the file passes to `issecretvalue()` (or `canaccessvalue`, `scrubsecretvalues`..., a local set to one of them, a function of the file that passes its first parameter to one, or a name under `tests`) is left alone. Needs the UI source clone | `"secret": { "known": ["UnitGUID"], "exclude": ["Data"], "sources": [...], "tests": [...] }` or `"secret": "skip"` |
 | `taint` | an assignment to a Blizzard global, to a field of a Blizzard table or named frame, or a `function Blizzard:Name()` definition (names Blizzard defines at top level or in XML). `SlashCmdList`, `StaticPopupDialogs`, `UISpecialFrames` and `_G` are meant to be written. Needs the UI source clone | `"taint": { "known": ["UIPanelWindows"] }` or `"taint": "skip"` |
+| `combat` | opt-in: in an addon that names the one helper it waits for the end of a fight through, a registration of `PLAYER_REGEN_ENABLED` anywhere else: `RegisterEvent`, `RegisterUnitEvent` or any call named `...Register...` with the event as a literal argument, the same handed to `pcall`, or a `for _, e in ipairs({ ..., "PLAYER_REGEN_ENABLED" }) do` loop that registers `e`. Skipped, not passed, until configured | `"combat": { "helper": "MyLib.AfterCombat", "allow": ["MyLib/Queue.lua"] }` or `"combat": "skip"` |
 | `tests` | a `check(...)` that's false in `tests/test_*.lua`, or a test file that errors | none |
 
 The `api` check reads text, not the running game. It stays quiet about a name the file tests
@@ -95,6 +101,43 @@ fails outright; from another build, it stays a question, since the function may 
 list. For
 a "not found", `/dump Name` in game first, and add it to `api.known` only when it exists there (with
 the user's go, like any edit of `addons.json` that turns a failure off).
+
+The `secret` check follows a local in file order, from the call that set it to the next statement
+that declares the same name again (a new `local`, a loop variable, a parameter), never across
+files. Two settings teach it what your own code hands back:
+
+```json
+"secret": {
+  "sources": ["MyLib.Pick", { "name": "MyLib.LiveStat", "results": [2, 3, 4] }],
+  "tests": ["MyLib.IsSecret"]
+}
+```
+
+- `sources`: helpers of yours that pass a value the client may hide back to the caller as it came
+  (a stat for a font string, an answer the engine picked). A name alone says every result may be
+  secret; `results` lists the positions that may be, counted from 1, so a plain first result (a
+  format string, an ok flag) isn't followed. A source matches a call written with that name or
+  ending with it (`ns.MyLib.Pick(...)` matches `MyLib.Pick`); a call through another local name
+  (`local Pick = MyLib.Pick`) needs that name listed too. A line it finds says
+  `("secret.sources" in addons.json)` where a documented function shows its tag.
+- `tests`: helpers that answer "is this secret?" like `issecretvalue` does; matched by their last
+  name (`MyLib.IsSecret` also covers a local `IsSecret`).
+
+List a helper only when its own comment or code says it may hand back a hidden value: a generic
+wrapper such as a guarded call returns whatever it calls, and listing it turns every use into a
+question.
+
+The `combat` check is for a workspace that keeps one way to wait for the end of a fight (a queue
+that runs, once the fight is over, what a fight forbids): every extra handler of that event is
+one more place to keep right, and when several of them fire at once nothing decides which goes
+first. `helper` is the function to use instead,
+named in every line; `allow` lists the files that may register the event themselves (the helper's
+own), matched against the end of the path, without case (`"Queue.lua"` allows every file of that
+name, `"MyLib/Queue.lua"` one); `exclude` leaves folders out like the other checks, `Libs` always.
+A list of events kept in a variable or a table defined elsewhere, and a `HookScript("OnEvent")`,
+aren't followed. It never runs on an addon that didn't opt in, so put the block on the addons that
+use the helper, or in `checks` for all of them (an addon still on its own handlers then says
+`"combat": "skip"`).
 
 `check.js --negative` proves the checks rather than the code: it needs a green run, then plants
 one known break per check on a temp copy and reports `[CAUGHT]`, `[ESCAPED]` (exit code 1: the

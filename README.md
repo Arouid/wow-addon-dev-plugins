@@ -65,7 +65,7 @@ folder, or inside an addon folder (run it one level up, in the folder that holds
 
 ## The checks
 
-`/wow-addon-dev:check` runs eight of them on every addon marked active in `addons.json`:
+`/wow-addon-dev:check` runs nine of them on every addon marked active in `addons.json` (one only where you ask for it):
 
 ```
 == Hello ==
@@ -102,14 +102,22 @@ plain Lua files in `tests/` that run without the game.
 
 Two more checks read the code against the same clone. Secret flags arithmetic, a comparison or a
 concatenation on the result of a function the generated docs tag as possibly secret (`UnitHealth`
-and the like): the client throws on those, usually in combat, where you can't see why. Taint flags
+and the like), or of `secretwrap()`: the client throws on those, usually in combat, where you can't
+see why. Your own helpers that hand such a value on can be declared in `addons.json`
+(`"secret": { "sources": [...], "tests": [...] }`), and are then followed the same way. Taint flags
 an assignment into a Blizzard global, table or named frame. Both give places to look at, and both
-take `"known": [...]` or `"skip"` in `addons.json`.
+take `"known": [...]` or `"skip"` in `addons.json`, per addon or for all of them in a top-level
+`"checks"` block.
+
+Combat is the one you opt into: if your addons wait for the end of a fight through one helper of
+yours, name it (`"combat": { "helper": "MyLib.AfterCombat", "allow": ["MyLib/Queue.lua"] }`) and
+any other place that registers `PLAYER_REGEN_ENABLED` is listed. Without that block it shows
+`[SKIP]` and never fails.
 
 `/wow-addon-dev:check --negative` checks the checks: on a throwaway copy of the workspace it plants
 one known break per check (a line Lua 5.1 can't parse, a BOM, a listed file that isn't there, an
 over-long function, an untranslated text, a method Blizzard doesn't have, arithmetic on a secret health value, a field
-written on `UIParent`, a failing test) and
+written on `UIParent`, a frame of its own waiting for the end of a fight, a failing test) and
 demands that each check turns red. `[ESCAPED]` means a check stayed green on broken code, and
 `[UNPROVEN]` that it was skipped, so it protects nothing yet.
 
