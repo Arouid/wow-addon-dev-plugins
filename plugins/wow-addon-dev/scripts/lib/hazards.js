@@ -482,7 +482,8 @@ const secretGate = gate('secret', secretUses,
     if (settings.error) return settings;
     const tests = settings.tests.size;
     const guards = settings.guards.size;
-    const note = [settings.count && `${settings.count} source(s)`, tests && `${tests} test(s)`, guards && `${guards} guard(s)`].filter(Boolean).join(' and ');
+    const parts = [settings.count && `${settings.count} source(s)`, tests && `${tests} test(s)`, guards && `${guards} guard(s)`].filter(Boolean);
+    const note = parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}` : parts.join('');
     return { settings, note: note && `${note} from addons.json` };
   });
 const taintGate = gate('taint', taintWrites,
