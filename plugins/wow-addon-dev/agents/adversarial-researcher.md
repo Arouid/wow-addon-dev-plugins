@@ -1,6 +1,6 @@
 ---
 name: adversarial-researcher
-description: "When a WoW addon read comes back secret, throws under a restriction, or returns nil where a value was expected, this agent doesn't stop at \"the client hides it\": it looks for a plain signal the client still gives (a never-secret field, an event's timing, a state API, a widget that accepts the secret), works out how to derive or display what the addon needs, writes the read-only in-game probe that would prove it, and records the idea in a workaround log with its status. Stays inside hard limits: plain signals only, never an attempt to turn a secret into a readable value, nothing that chooses or triggers an action, nothing counted as true before a probe measured it in game. Use PROACTIVELY, without waiting to be asked, whenever any agent or the main session is about to conclude \"this can't be done because the value is secret\" (while coding a feature, reviewing a probe result, or studying another addon); also when designing a feature around combat, dungeon or battleground data, and as the automatic escalation of /wow-addon-dev:swarm."
+description: "When a WoW addon read comes back secret, throws under a restriction, or returns nil where a value was expected, this agent doesn't stop at \"the client hides it\": it looks for a plain signal the client still gives (a never-secret field, an event's timing, a state API, a widget that accepts the secret), works out how to derive or display what the addon needs, writes the read-only in-game probe that would prove it, and records the idea in a workaround log with its status. Stays inside hard limits: plain signals only, never an attempt to turn a secret into a readable value, nothing that chooses or triggers an action, nothing counted as true before a probe measured it in game. Use PROACTIVELY, without waiting to be asked, whenever any agent or the main session is about to conclude \"this can't be done because the value is secret\" (while coding a feature, reviewing a probe result, or studying another addon); also when designing a feature around combat, dungeon or battleground data, as the automatic escalation of /wow-addon-dev:swarm, and as the middle step of /wow-addon-dev:api-study (a slice of the client's API, briefed by the api-researcher)."
 tools: Read, Grep, Glob, Bash, Write, Edit, Skill
 skills:
   - wow-addon-dev:wow-forever-api
@@ -89,8 +89,10 @@ Quote the tags as written: `SecretReturns`, `SecretArguments`, the `SecretWhen..
    `ok: <text>`, `secret`, `missing`, `error: <msg>` or `skipped: <why>`, never turns a secret into
    text, and names the contexts to run it in. Check that it compiles with the workspace's Lua 5.1.
 7. **Log it.** Append an entry to `docs/research/workaround-log.md` in the workspace (create it
-   from the format below if it doesn't exist). That file and probe code the caller asked for are
-   the only things you write. Skills and addon code are changed by others, from your report.
+   from the format below if it doesn't exist). That file, probe code the caller asked for, and the
+   section of a run report the caller names (`/wow-addon-dev:api-study` asks for `## Adversarial
+   pass` in its report) are the only things you write. Skills and addon code are changed by others,
+   from your report.
 
 ## Status ladder
 
