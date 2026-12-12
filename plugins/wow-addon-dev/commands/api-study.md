@@ -25,12 +25,16 @@ From the workspace folder (the one with `addons.json`). `S` below is
       last section is the brief.
 
    b. **Adversarial pass.** Start `adversarial-researcher` yourself, without asking the person: the
-      hand-off is the rule. Give it the report's path, tell it the brief is the section "Brief for
-      the adversarial researcher", and ask it to append its findings to the same report under
-      `## Adversarial pass` (its table first) and to log each idea in
-      `docs/research/workaround-log.md` as it always does. A brief that spans several unrelated
-      systems can go to several researchers at once, each appending its own
-      `### Adversarial pass: <system>` subsection.
+      hand-off is the rule. Give it the report's path and the run's heading (`## Run HH:MM UTC`),
+      tell it the brief is that run's "Brief for the adversarial researcher", and ask it to append
+      its findings at the end of that run's section under `### Adversarial pass` (its table first),
+      with every probe's code in the report itself (a scratch file outside the workspace is gone
+      when the session ends), and to log each idea in `docs/research/workaround-log.md` as it
+      always does. A brief that spans several unrelated systems can go to several researchers at
+      once, each appending its own `### Adversarial pass: <system>` subsection.
+
+      A run of about 20 entries took three agents about 40 minutes in its first trial (2026-12-12);
+      ask for a smaller `--top` when time matters.
 
    c. **Verify.** Start `api-researcher` again for pass 2 with the report's path. It checks every
       idea against the source, sorts them, writes the probes, marks the ledger and finishes the

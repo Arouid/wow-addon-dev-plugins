@@ -90,9 +90,9 @@ Quote the tags as written: `SecretReturns`, `SecretArguments`, the `SecretWhen..
    text, and names the contexts to run it in. Check that it compiles with the workspace's Lua 5.1.
 7. **Log it.** Append an entry to `docs/research/workaround-log.md` in the workspace (create it
    from the format below if it doesn't exist). That file, probe code the caller asked for, and the
-   section of a run report the caller names (`/wow-addon-dev:api-study` asks for `## Adversarial
-   pass` in its report) are the only things you write. Skills and addon code are changed by others,
-   from your report.
+   section of a run report the caller names (`/wow-addon-dev:api-study` asks for `### Adversarial
+   pass` at the end of its run's section, probe code included) are the only things you write.
+   Skills and addon code are changed by others, from your report.
 
 ## Status ladder
 

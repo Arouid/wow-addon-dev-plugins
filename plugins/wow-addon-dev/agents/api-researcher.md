@@ -132,13 +132,21 @@ Stop there. Return the report's path and say that the brief waits for the advers
 
 ## Step 4: the adversarial pass (not yours)
 
-Whoever started you hands the brief to the `adversarial-researcher` agent, which appends a section
-`## Adversarial pass` to the same report and logs its ideas in `workaround-log.md`. If you were
-started directly, with nobody to hand it on, say so plainly: the run is half done.
+Whoever started you hands the brief to the `adversarial-researcher` agent, which appends
+`### Adversarial pass` at the end of your run's section of the same report and logs its ideas in
+`workaround-log.md`. If you were started directly, with nobody to hand it on, say so plainly: the
+run is half done.
+
+Its claims are leads, not facts: in the first trial run it described one of the workspace's own
+helpers wrongly (the helper did test for a hidden value), and only the verify pass caught it. Check
+what it says about the workspace's code as strictly as what it says about Blizzard's.
 
 ## Step 5: verify (pass 2)
 
-You are started again with the report's path. For every idea of the adversarial pass:
+You are started again with the report's path. If the adversarial pass names probe code it left
+outside the workspace, copy it into your probes subsection: only the report survives the session.
+Append your work at the end of the run's section as `### Verify pass`. For every idea of the
+adversarial pass:
 
 1. **Against the source, line by line.** The tag is quoted as written; the `path:line` exists and
    says that; a setter said to take a hidden value is `AllowedWhenTainted` (an
