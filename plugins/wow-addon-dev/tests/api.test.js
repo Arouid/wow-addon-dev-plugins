@@ -541,6 +541,63 @@ test('combat: a workspace-wide block opts every addon in, except one that says "
   assert.equal(only(out, 'combat').code, 0);
 });
 
+const MORE_WAITERS = GOOD + [
+  'f:DeregisterEvent("PLAYER_REGEN_ENABLED")',
+  'AceEvent:RegisterMessage("PLAYER_REGEN_ENABLED", print)',
+  'local EVENTS = { "PLAYER_REGEN_DISABLED",',
+  '  "PLAYER_REGEN_ENABLED" }',
+  'for _, e in ipairs(EVENTS) do f:RegisterEvent(e) end',
+  'ns.MORE = { "PLAYER_REGEN_ENABLED" }',
+  'for i = 1, #ns.MORE do f:RegisterEvent(ns.MORE[i]) end',
+  'EventUtil.ContinueAfterAllEvents(print, "PLAYER_REGEN_ENABLED")',
+  'f:RegisterEvent("ADDON_RESTRICTION_STATE_CHANGED")',
+  'Listen(f, "PLAYER_REGEN_ENABLED")',
+  'FrameUtil.RegisterFrameForEvents(f, { "PLAYER_REGEN_ENABLED" })',
+  'local QUIET = { "PLAYER_REGEN_ENABLED" }',
+  'for _, e in pairs(QUIET) do print(e) end',
+  'local x = EVENTS',
+  '',
+].join('\n');
+
+test('combat: lists kept in a name, Blizzard\'s waiter, a table handed to the call and the restriction state are caught; Deregister and RegisterMessage are not', () => {
+  const r = only(workspace(MORE_WAITERS, { combat: { helper: 'Lib.AfterCombat' } }), 'combat');
+  assert.equal(r.code, 1, r.out);
+  assert.doesNotMatch(r.out, /Hello\.lua:1[23] /);
+  assert.match(r.out, /Hello\.lua:15 registers PLAYER_REGEN_ENABLED itself \(f:RegisterEvent, in a loop over a list\)/);
+  assert.match(r.out, /Hello\.lua:17 registers PLAYER_REGEN_ENABLED itself \(f:RegisterEvent, in a loop over a list\)/);
+  assert.match(r.out, /Hello\.lua:19 registers PLAYER_REGEN_ENABLED itself \(EventUtil\.ContinueAfterAllEvents\)/);
+  assert.match(r.out, /Hello\.lua:20 registers ADDON_RESTRICTION_STATE_CHANGED \(f:RegisterEvent\), whose state 0 can wait for the end of a fight: go through Lib\.AfterCombat, or allow the file if it only records the state/);
+  assert.match(r.out, /Hello\.lua:22 registers PLAYER_REGEN_ENABLED itself \(FrameUtil\.RegisterFrameForEvents\)/);
+  assert.doesNotMatch(r.out, /Hello\.lua:(21|23|24|25) /);
+  assert.match(r.out, /5 place\(s\) wait for the end of a fight/);
+});
+
+test('combat: "registers" names a wrapper that registers without saying so; a setting it cannot read fails', () => {
+  const r = only(workspace(MORE_WAITERS, { combat: { helper: 'Lib.AfterCombat', registers: ['Lib.Listen'] } }), 'combat');
+  assert.match(r.out, /Hello\.lua:21 registers PLAYER_REGEN_ENABLED itself \(Listen\)/);
+  assert.match(r.out, /6 place\(s\) wait for the end of a fight without Lib\.AfterCombat \(1 file\(s\) read, Lib\.Listen counted as registering\)/);
+  for (const registers of ['Listen', ['not a name'], [3]]) {
+    const bad = only(workspace(GOOD, { combat: { helper: 'Lib.AfterCombat', registers } }), 'combat');
+    assert.equal(bad.code, 1, bad.out);
+    assert.match(bad.out, /"combat\.registers" must be a list of function names/);
+  }
+});
+
+test('combat: an allowed path is one file, in the addon or from the workspace\'s root, never every file of that name', () => {
+  const root = workspace(GOOD, { combat: { helper: 'Lib.AfterCombat', allow: ['Queue.lua'] } });
+  const waits = 'local q = CreateFrame("Frame")\nq:RegisterEvent("PLAYER_REGEN_ENABLED")\n';
+  write(root, 'Hello/Queue.lua', waits);
+  write(root, 'Hello/Lib/Queue.lua', waits);
+  const r = only(root, 'combat');
+  assert.equal(r.code, 1, r.out);
+  assert.match(r.out, /Hello\/Lib\/Queue\.lua:2 registers PLAYER_REGEN_ENABLED itself/);
+  assert.doesNotMatch(r.out, /Hello\/Queue\.lua:/);
+  const both = workspace(GOOD, { combat: { helper: 'Lib.AfterCombat', allow: ['Queue.lua', 'Hello/Lib/Queue.lua'] } });
+  write(both, 'Hello/Queue.lua', waits);
+  write(both, 'Hello/Lib/Queue.lua', waits);
+  assert.equal(only(both, 'combat').code, 0);
+});
+
 test('--negative: the combat check catches its planted break once opted in, and is unproven before', () => {
   const on = only(workspace(GOOD, { combat: COMBAT }), 'combat', '--negative');
   assert.equal(on.code, 0, on.out);
