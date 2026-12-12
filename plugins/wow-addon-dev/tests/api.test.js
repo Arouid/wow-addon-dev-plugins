@@ -21,6 +21,7 @@ const DOCS = `local Spell = {
 	Functions = {
 		{ Name = "GetSpellName", Type = "Function" },
 		{ Name = "GetSpellCharges", Type = "Function", SecretWhenCooldownsRestricted = true, Returns = { { Name = "n", Type = "number" } } },
+		{ Name = "GetSpellCooldown", Type = "Function", SecretWhenCooldownsRestricted = true, Arguments = { { Name = "spell", Type = "number" } }, Returns = { { Name = "info", Type = "SpellCooldownInfo" } } },
 	},
 	Events = {
 		{ Name = "SpellsChanged", Type = "Event", LiteralName = "SPELLS_CHANGED" },
@@ -46,7 +47,11 @@ function workspace(code, entry = {}) {
     'UIPanelWindows = {}',
   ].join('\n'));
   write(root, `${ui}/Interface/AddOns/Blizzard_APIDocumentationGenerated/UnitDocumentation.lua`,
-    'local Unit = { Name = "Unit", Type = "System", Functions = { { Name = "UnitHealth", Type = "Function", SecretReturns = true, Arguments = {} } } };');
+    ['local Unit = { Name = "Unit", Type = "System", Functions = {',
+      '{ Name = "UnitHealth", Type = "Function", SecretReturns = true, Arguments = {} },',
+      '{ Name = "UnitName", Type = "Function", SecretWhenUnitNameIdentityRestricted = true, Arguments = { { Name = "unit", Type = "cstring" } }, Returns = { { Name = "name", Type = "cstring" }, { Name = "realm", Type = "cstring" } } },',
+      '{ Name = "UnitIsDeadOrGhost", Type = "Function", SecretReturns = true, Returns = { { Name = "dead", Type = "bool" } } },',
+      '} };'].join('\n'));
   // secretwrap as the client documents it: no Secret... tag on its returns.
   write(root, `${ui}/Interface/AddOns/Blizzard_APIDocumentationGenerated/FrameScriptDocumentation.lua`,
     'local FrameScript = { Name = "FrameScript", Type = "System", Functions = { { Name = "secretwrap", Type = "Function", SecretArguments = "AllowedWhenUntainted", Arguments = {}, Returns = {} } } };');
@@ -396,6 +401,94 @@ test('secret: every name of local a, b = Fn() is followed, until a parameter or 
   assert.equal(r.code, 1, r.out);
   assert.match(r.out, /Hello\.lua:13 top, the result of UnitHealth\(\)/);
   assert.match(r.out, /1 place\(s\) to look at/);
+});
+
+test('secret: guarded reads, plain assignments, local aliases and select() are followed; a value assigned again is let go', () => {
+  const r = only(workspace(GOOD + [
+    'local ok, h = pcall(UnitHealth, "target")',
+    'print(h + 1)',
+    'print(ok and 1)',
+    'local cur',
+    'cur = UnitHealth("pet")',
+    'print(cur * 2)',
+    'cur = 5',
+    'print(cur * 2)',
+    'local UnitHealth = UnitHealth',
+    'print(UnitHealth("x") - 1)',
+    'local second = select(2, UnitName("x"))',
+    'print(#second)',
+    'local g, v = ns.Lib.Call(UnitHealth, "x")',
+    'print(v / 2, g and 1)',
+    'local first = select(1, UnitName("x")) .. "!"',
+    '',
+  ].join('\n'), { secret: { guards: ['Lib.Call'] } }), 'secret');
+  assert.equal(r.code, 1, r.out);
+  assert.match(r.out, /Hello\.lua:13 h, the result of pcall\(UnitHealth\), can be a secret value \(SecretReturns\) and is used in an operation/);
+  assert.match(r.out, /Hello\.lua:17 cur, the result of UnitHealth\(\)/);
+  assert.match(r.out, /Hello\.lua:21 the result of UnitHealth\(\)/);
+  assert.match(r.out, /Hello\.lua:23 second, the result of select\(2, UnitName\), can be a secret value \(SecretWhenUnitNameIdentityRestricted\) and has its length taken/);
+  assert.match(r.out, /Hello\.lua:25 v, the result of ns\.Lib\.Call\(UnitHealth\)/);
+  assert.match(r.out, /Hello\.lua:26 the result of select\(1, UnitName\)/);
+  assert.match(r.out, /6 place\(s\) to look at \(forever 1\.60\.1\.99999; 1 guard\(s\) from addons\.json\)/);
+});
+
+test('secret: a boolean in a truth test, a string in a method, tonumber or a key, a field of a returned table; nil comparisons pass', () => {
+  const r = only(workspace(GOOD + [
+    'local dead = UnitIsDeadOrGhost("target")',
+    'if dead then end',
+    'local hp = UnitHealth("target")',
+    'if hp then end',
+    'if hp ~= nil and nil ~= hp then end',
+    'local name = UnitName("target")',
+    'local short = name:sub(1, 3)',
+    'local seen = {}',
+    'seen[name] = true',
+    'local info = C_Spell.GetSpellCooldown(1)',
+    'if info and info.startTime > 0 then end',
+    'local n = tonumber(UnitName("x"))',
+    'if C_Spell.GetSpellCooldown(1).duration == nil then end',
+    'local up = not UnitIsDeadOrGhost("pet")',
+    '',
+  ].join('\n')), 'secret');
+  assert.equal(r.code, 1, r.out);
+  assert.match(r.out, /Hello\.lua:13 dead, the result of UnitIsDeadOrGhost\(\), can be a secret value \(SecretReturns\) and is tested for truth/);
+  assert.match(r.out, /Hello\.lua:18 name, the result of UnitName\(\), .* has a string method called on it/);
+  assert.match(r.out, /Hello\.lua:20 name, the result of UnitName\(\), .* is used as a table key/);
+  assert.match(r.out, /Hello\.lua:22 info, the result of C_Spell\.GetSpellCooldown\(\), .* has a field read in an operation/);
+  assert.match(r.out, /Hello\.lua:23 the result of UnitName\(\), .* is handed to tonumber/);
+  assert.match(r.out, /Hello\.lua:25 the result of UnitIsDeadOrGhost\(\), .* is tested for truth/);
+  assert.match(r.out, /6 place\(s\) to look at/);
+});
+
+test('secret: a test clears its own function only, a scrubber is no test, a declared test matches by its full name; a shared "skip" is honoured', () => {
+  const code = GOOD + [
+    'local hp = UnitHealth("x")',
+    'local function A() if issecretvalue(hp) then return end return hp + 1 end',
+    'local function B() return hp + 2 end',
+    'local function Plain(v) if issecretvalue(v) then return nil end return v end',
+    'local mp = UnitHealth("y")',
+    'local p = Plain(mp)',
+    'print(mp + 1)',
+    'local sp = UnitHealth("z")',
+    'if not Other.IsHidden(sp) and sp > 0 then end',
+    'local IsHidden = Lib.IsHidden',
+    'local ap = UnitHealth("w")',
+    'if not IsHidden(ap) and ap > 0 then end',
+    'local bp = UnitHealth("v")',
+    'if not Plain(bp) then return end',
+    'print(bp + 1)',
+    '',
+  ].join('\n');
+  const r = only(workspace(code, { secret: { tests: ['Lib.IsHidden'] } }), 'secret');
+  assert.equal(r.code, 1, r.out);
+  assert.match(r.out, /Hello\.lua:14 hp, the result of UnitHealth\(\)/);
+  assert.match(r.out, /Hello\.lua:18 mp, the result of UnitHealth\(\)/);
+  assert.match(r.out, /Hello\.lua:20 sp, the result of UnitHealth\(\)/);
+  assert.match(r.out, /3 place\(s\) to look at/);
+  const skipped = only(withChecks(workspace(code), { secret: 'skip' }), 'secret');
+  assert.match(skipped.out, /\[SKIP\] secret\s+"secret": "skip"/);
+  const notList = only(workspace(GOOD, { secret: { guards: 'Lib.Call' } }), 'secret');
+  assert.match(notList.out, /"secret\.guards" must be a list of names/);
 });
 
 const COMBAT = { helper: 'Lib.AfterCombat', allow: ['Lib/Queue.lua'] };

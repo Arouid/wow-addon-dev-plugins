@@ -1,8 +1,13 @@
 'use strict';
 // Two checks that read the addon's text against what the UI source says is dangerous:
-//   secret: arithmetic, comparison or concatenation on the result of a function whose returns the
-//           generated docs tag as possibly secret (the client throws on those operations), of
-//           secretwrap(), or of a helper the workspace declares in addons.json ("secret.sources");
+//   secret: a use a secret can't take (arithmetic, comparison or concatenation; a truth test on a
+//           boolean; a length, a string method or tonumber on a string; a table key; a field of a
+//           returned table in an operation) on the result of a function whose returns the
+//           generated docs tag as possibly secret, of secretwrap(), or of a helper the workspace
+//           declares in addons.json ("secret.sources"), followed through locals, plain
+//           assignments, local aliases, pcall/xpcall and declared guards, and select(n, ...).
+//           Not followed: a value saved into a table or saved variables, a row's fields inside a
+//           returned list, a value handed to a function of the addon and used there.
 //   taint:  an assignment into a Blizzard global, table or named frame (the classic way to taint
 //           Blizzard's own code paths).
 // Both are text heuristics that lean towards silence; both can be turned off per addon.
@@ -39,18 +44,24 @@ function closeOf(toks, open) {
 
 const NAME = /^[A-Za-z_][A-Za-z0-9_]*([.:][A-Za-z_][A-Za-z0-9_]*)*$/;
 
-// The workspace's own sources and tests, from the "secret" settings. A source is a dotted name
-// ("MyLib.Pick": every result may be secret) or { "name": ..., "results": [2, 3] } (only those).
-// A test is a function like issecretvalue: a local the file passes to it is left alone. Returns
-// { sources: Map last name -> [{ name, results }], tests: Set of last names, count } or { error }.
+// The workspace's own sources, tests and guards, from the "secret" settings. A source is a dotted
+// name ("MyLib.Pick": every result may be secret) or { "name": ..., "results": [2, 3] } (only
+// those). A test is a function like issecretvalue: a value the file passes to it is left alone in
+// that function. A guard is a function like pcall that calls the function it is handed and gives
+// back a success flag first ("MyLib.Call"). Returns { sources: Map last name -> [{ name, results }],
+// tests: Set of dotted names, guards: Set of dotted names, count } or { error }.
 function secretSettings(cfg) {
   const sources = new Map();
   const tests = new Set();
+  const guards = new Set();
   let count = 0;
   const list = (key) => (cfg[key] === undefined ? [] : Array.isArray(cfg[key]) ? cfg[key] : null);
   const sourceList = list('sources');
   const testList = list('tests');
-  if (!sourceList || !testList) return { error: `"secret.${sourceList ? 'tests' : 'sources'}" must be a list of names` };
+  const guardList = list('guards');
+  for (const [key, value] of [['sources', sourceList], ['tests', testList], ['guards', guardList]]) {
+    if (!value) return { error: `"secret.${key}" must be a list of names` };
+  }
   for (const [i, raw] of sourceList.entries()) {
     const entry = typeof raw === 'string' ? { name: raw } : raw;
     const name = entry && typeof entry.name === 'string' ? entry.name.trim() : '';
@@ -71,19 +82,65 @@ function secretSettings(cfg) {
     sources.get(lastName).push({ name: dotted, results: results ? new Set(results) : null });
     count++;
   }
-  for (const raw of testList) {
-    if (typeof raw !== 'string' || !NAME.test(raw.trim())) return { error: '"secret.tests" must be a list of names like "MyLib.IsSecret"' };
-    const dotted = raw.trim().replace(/:/g, '.');
-    tests.add(dotted.slice(dotted.lastIndexOf('.') + 1));
+  for (const [key, raw, into] of [...testList.map((t) => ['tests', t, tests]), ...guardList.map((g) => ['guards', g, guards])]) {
+    if (typeof raw !== 'string' || !NAME.test(raw.trim())) return { error: `"secret.${key}" must be a list of names like "MyLib.${key === 'tests' ? 'IsSecret' : 'Call'}"` };
+    into.add(raw.trim().replace(/:/g, '.'));
   }
-  return { sources, tests, count };
+  return { sources, tests, guards, count };
 }
 
-// The function called at token k, when its results can be secret: { fn, tag, results, source,
-// close } (results: the positions that can be, null for all of them). Documented functions are
-// looked up as written (Name or C_X.Name, never on a local); a declared source matches a call
-// written with its name or ending with it (ns.MyLib.Pick matches MyLib.Pick).
-function secretCall(toks, k, index, locals, settings) {
+// What a declared return type allows: 'bool', 'string', 'number', or null (a table, an object, a
+// type the check doesn't know). A result with no declared type (a declared source, secretwrap)
+// is 'any'.
+const KIND = { bool: 'bool', string: 'string', cstring: 'string', WOWGUID: 'string', uiUnit: 'string', number: 'number', fileID: 'number', luaIndex: 'number', UnitCastBarID: 'number' };
+const kindOf = (types, i) => (types ? KIND[types[i - 1]] || null : 'any');
+// Which uses each kind of value can't take while it is secret. "op" (arithmetic, comparison,
+// concatenation) is checked whatever the kind, as before.
+const TAKES = {
+  truth: new Set(['bool', 'any']), // measured: a secret boolean raises in a test, a number passes
+  length: new Set(['string', 'any']),
+  method: new Set(['string', 'any']),
+  tonumber: new Set(['string', 'any']),
+  key: new Set(['bool', 'string', 'number', 'any']),
+  field: new Set([null, 'any']),
+};
+const USE_TEXT = {
+  op: 'is used in an operation',
+  truth: 'is tested for truth',
+  length: 'has its length taken',
+  method: 'has a string method called on it',
+  tonumber: 'is handed to tonumber',
+  key: 'is used as a table key',
+  field: 'has a field read in an operation',
+};
+const TRUTH_BEFORE = new Set(['if', 'elseif', 'while', 'until', 'not', 'and', 'or']);
+const TRUTH_AFTER = new Set(['then', 'and', 'or', 'do']);
+
+// `x == nil` and `x ~= nil` are allowed on a secret (measured on build 71346).
+const nilCompare = (toks, before, after) => ((is(toks[after], '==') || is(toks[after], '~=')) && is(toks[after + 1], 'nil'))
+  || ((is(toks[before], '==') || is(toks[before], '~=')) && is(toks[before - 1], 'nil'));
+
+// How the expression spanning tokens [first, last] is used, among the uses above, or [].
+function usesOf(toks, first, last) {
+  const prev = toks[first - 1];
+  const next = toks[last + 1];
+  const out = [];
+  const goesOn = is(next, '.') || is(next, ':') || is(next, '[') || is(next, '(');
+  if (!goesOn && (isOp(next) || isOp(prev)) && !nilCompare(toks, first - 1, last + 1)) out.push('op');
+  const kwBefore = prev && prev.t === 'kw' && TRUTH_BEFORE.has(prev.v);
+  const kwAfter = next && next.t === 'kw' && TRUTH_AFTER.has(next.v);
+  if (!goesOn && ((kwBefore && !isOp(next)) || (kwAfter && !isOp(prev)))) out.push('truth');
+  if (is(prev, '#')) out.push('length');
+  if (is(next, ':') && toks[last + 2] && toks[last + 2].t === 'name' && is(toks[last + 3], '(')) out.push('method');
+  if (is(prev, '(') && toks[first - 2] && toks[first - 2].v === 'tonumber' && (is(next, ')') || is(next, ','))) out.push('tonumber');
+  if (is(prev, '[') && is(next, ']')) out.push('key');
+  if (is(next, '.') && toks[last + 2] && toks[last + 2].t === 'name' && !is(toks[last + 3], '(') && !is(toks[last + 3], '.')
+    && (isOp(toks[last + 3]) || isOp(prev)) && !nilCompare(toks, first - 1, last + 3)) out.push('field');
+  return out;
+}
+
+// The dotted name written from token k on (a.b:c), with the index of its last token.
+function chainAt(toks, k) {
   const parts = [toks[k].v];
   let colon = false;
   let last = k;
@@ -92,22 +149,101 @@ function secretCall(toks, k, index, locals, settings) {
     parts.push(toks[last + 2].v);
     last += 2;
   }
-  if (!is(toks[last + 1], '(') || is(toks[k - 1], 'function')) return null;
-  const close = closeOf(toks, last + 1);
-  const fn = parts.join('.');
-  if (parts.length <= 2 && !colon && !locals.has(parts[0])) {
-    const always = parts.length === 1 && ALWAYS_SECRET[fn] && (index.globals[fn] & LIVE) ? ALWAYS_SECRET[fn] : null;
-    const tag = index.secret[fn] || always;
-    if (tag) return { fn, tag, results: null, close };
+  return { parts, colon, last };
+}
+
+// local A = a.b.c (a plain name or a dotted one, nothing called or indexed): A -> "a.b.c". A local
+// that copies a global of its own name (local UnitHealth = UnitHealth) still means the global.
+function aliasesOf(toks) {
+  const out = new Map();
+  for (let k = 0; k < toks.length; k++) {
+    if (!is(toks[k], 'local') || !toks[k + 1] || toks[k + 1].t !== 'name' || !is(toks[k + 2], '=') || !toks[k + 3] || toks[k + 3].t !== 'name') continue;
+    const { parts, colon, last } = chainAt(toks, k + 3);
+    const after = toks[last + 1];
+    if (colon || is(after, '(') || is(after, '[') || is(after, ',') || isOp(after) || (after && after.t === 'str') || is(after, '{')) continue;
+    if (after && after.t === 'kw' && ['and', 'or'].includes(after.v)) continue;
+    out.set(toks[k + 1].v, parts.join('.'));
   }
-  for (const source of (settings && settings.sources.get(parts[parts.length - 1])) || []) {
-    if (fn === source.name || fn.endsWith(`.${source.name}`)) return { fn, tag: DECLARED, results: source.results, source: source.name, close };
+  return out;
+}
+
+// The name a chain stands for once aliases are expanded (twice at most), and whether it reached a
+// global through an alias.
+function expand(parts, aliases) {
+  let out = parts.slice();
+  let viaAlias = false;
+  for (let i = 0; i < 2 && aliases.has(out[0]); i++) {
+    const target = aliases.get(out[0]).split('.');
+    if (target[0] === out[0] && target.length === 1) { viaAlias = true; break; }
+    out = target.concat(out.slice(1));
+    viaAlias = true;
+  }
+  return { name: out.join('.'), parts: out, viaAlias };
+}
+
+// The secret function a reference names (a documented one, secretwrap, a declared source):
+// { fn, tag, results, types, source } or null.
+function secretFunction(parts, colon, index, locals, aliases, settings) {
+  const { name: fn, parts: full, viaAlias } = expand(parts, aliases);
+  const rootIsGlobal = viaAlias ? !locals.has(full[0]) || full[0] === parts[0] : !locals.has(full[0]);
+  if (full.length <= 2 && !colon && rootIsGlobal) {
+    const always = full.length === 1 && ALWAYS_SECRET[fn] && (index.globals[fn] & LIVE) ? ALWAYS_SECRET[fn] : null;
+    const tag = index.secret[fn] || always;
+    if (tag) return { fn, tag, results: null, types: (index.secretTypes || {})[fn] || (always ? null : []), source: null };
+  }
+  for (const source of (settings && settings.sources.get(full[full.length - 1])) || []) {
+    if (fn === source.name || fn.endsWith(`.${source.name}`)) return { fn, tag: DECLARED, results: source.results, types: null, source: source.name };
   }
   return null;
 }
 
-// `local a, b = ` ending at the "=" before index k: the names, or null.
-function localNames(toks, k) {
+// The positions that can be secret once each result p is the old result p + delta (null: all).
+const shifted = (results, delta) => ({ has: (p) => p + delta >= 1 && (!results || results.has(p + delta)) });
+
+// The call at token k, when its results can be secret: { fn, tag, results, types, source, close }.
+// results: the positions that can be (null for all), types: their declared types (null: unknown).
+// Followed: a direct call (Name(), C_X.Name(), a declared source), through a local alias of it;
+// pcall(Fn, ...), xpcall(Fn, handler, ...) and a declared guard (the results move one place on);
+// select(n, Fn(...)).
+function secretCall(toks, k, index, locals, aliases, settings) {
+  const { parts, colon, last } = chainAt(toks, k);
+  if (!is(toks[last + 1], '(') || is(toks[k - 1], 'function')) return null;
+  const open = last + 1;
+  const close = closeOf(toks, open);
+  const { name: called } = expand(parts, aliases);
+  const guard = ['pcall', 'xpcall'].includes(called) || [...((settings && settings.guards) || [])].some((g) => called === g || called.endsWith(`.${g}`));
+  if (guard && toks[open + 1] && toks[open + 1].t === 'name') {
+    const inner = chainAt(toks, open + 1);
+    if (is(toks[inner.last + 1], ',') || is(toks[inner.last + 1], ')')) {
+      const fnRef = secretFunction(inner.parts, inner.colon, index, locals, aliases, settings);
+      if (fnRef) {
+        // the success flag comes first: the function's results move one place on
+        return Object.assign(fnRef, { fn: `${called}(${fnRef.fn})`, results: shifted(fnRef.results, -1), types: fnRef.types ? [null].concat(fnRef.types) : null, close });
+      }
+    }
+  }
+  if (called === 'select' && toks[open + 1] && toks[open + 1].t === 'num' && is(toks[open + 2], ',') && toks[open + 3] && toks[open + 3].t === 'name') {
+    const n = Number(toks[open + 1].v);
+    const inner = secretCall(toks, open + 3, index, locals, aliases, settings);
+    if (inner && inner.close + 1 === close && Number.isInteger(n) && n >= 1) {
+      return Object.assign(inner, { fn: `select(${n}, ${inner.fn})`, results: shifted(inner.results, n - 1), types: inner.types ? inner.types.slice(n - 1) : null, close });
+    }
+  }
+  const fnRef = secretFunction(parts, colon, index, locals, aliases, settings);
+  return fnRef ? Object.assign(fnRef, { close }) : null;
+}
+
+// Can token k start a statement (the token before it can end one)?
+function statementStart(toks, k) {
+  const prev = toks[k - 1];
+  if (!prev) return true;
+  if (prev.t === 'kw') return !['and', 'or', 'not', 'return', 'local', 'for', 'function', 'in', 'until', 'if', 'elseif', 'while'].includes(prev.v);
+  return !(isOp(prev) || ['=', '(', '[', '{', ',', '.', ':', '#'].includes(prev.v));
+}
+
+// The names assigned by the statement whose "=" is just before index k: `local a, b =` or
+// `a, b =` (plain names only), with whether it is a local. null when there is none.
+function assignedNames(toks, k) {
   if (!is(toks[k - 1], '=')) return null;
   const names = [];
   let j = k - 2;
@@ -116,18 +252,44 @@ function localNames(toks, k) {
     if (!is(toks[j - 1], ',')) break;
     j -= 2;
   }
-  return names.length && is(toks[j - 1], 'local') ? names : null;
+  if (!names.length) return null;
+  if (is(toks[j - 1], 'local')) return names;
+  return statementStart(toks, j) ? names : null;
 }
 
-// The names a file uses to ask whether a value is secret: the client's own, the workspace's
-// ("secret.tests"), a local set to one of them (local isSecret = issecretvalue or ...), and a
-// function of the file that passes its first parameter to one of them.
-function testNamesOf(toks, settings) {
-  const names = new Set([...SECRET_TESTS, ...(settings ? settings.tests : [])]);
+// The ranges of the file's functions: [start, end] token indexes, file level first.
+function functionRanges(toks) {
+  const out = [[0, toks.length]];
+  for (let k = 0; k < toks.length; k++) {
+    if (!is(toks[k], 'function')) continue;
+    let j = k + 1;
+    while (toks[j] && !is(toks[j], '(')) j++;
+    const end = blockEnd(toks, closeOf(toks, j) + 1);
+    out.push([k, end === -1 ? toks.length : end]);
+  }
+  return out;
+}
+const innermost = (ranges, k) => ranges.reduce((best, r) => (r[0] <= k && k <= r[1] && r[1] - r[0] < best[1] - best[0] ? r : best), ranges[0]);
+
+// How a file asks whether a value is secret. strong: the client's own tests, the workspace's
+// ("secret.tests", by full name or a name ending with it), and a local set to one of them
+// (local isSecret = issecretvalue or ...). derived: a function of the file that passes its first
+// parameter to one of them; it counts only where its answer is tested (if, not, and, or...), as a
+// function that hands back a scrubbed copy (return nil when secret) doesn't test its argument.
+function testsOf(toks, aliases, settings) {
+  const configured = [...((settings && settings.tests) || [])];
+  const localTests = new Set();
+  const derived = new Set();
+  const strong = (parts) => {
+    const { name } = expand(parts, aliases);
+    if (SECRET_TESTS.has(name) || localTests.has(parts.join('.'))) return true;
+    return configured.some((t) => name === t || name.endsWith(`.${t}`));
+  };
   for (let k = 0; k < toks.length; k++) {
     const value = toks[k + 3];
     if (is(toks[k], 'local') && toks[k + 1] && toks[k + 1].t === 'name' && is(toks[k + 2], '=') && value && value.t === 'name') {
-      if (names.has(value.v) && !is(toks[k + 4], '(') && !is(toks[k + 4], '.')) names.add(toks[k + 1].v);
+      const { parts, last } = chainAt(toks, k + 3);
+      if (strong(parts) && !is(toks[last + 1], '(')) localTests.add(toks[k + 1].v);
       continue;
     }
     if (!is(toks[k], 'function')) continue;
@@ -138,10 +300,21 @@ function testNamesOf(toks, settings) {
     if (j === k + 1 || !is(toks[j], '(') || !param || param.t !== 'name') continue;
     const end = blockEnd(toks, closeOf(toks, j) + 1);
     for (let b = j; b < end; b++) {
-      if (toks[b].t === 'name' && names.has(toks[b].v) && is(toks[b + 1], '(') && is(toks[b + 2], param.v)) { names.add(name.v); break; }
+      if (toks[b].t !== 'name' || is(toks[b - 1], '.') || is(toks[b - 1], ':')) continue;
+      const { parts, last } = chainAt(toks, b);
+      if (is(toks[last + 1], '(') && is(toks[last + 2], param.v) && strong(parts)) { derived.add(name.v); break; }
     }
   }
-  return names;
+  return {
+    // 'strong', 'derived' or null for a call written from token k.
+    at(k) {
+      const { parts, last } = chainAt(toks, k);
+      if (!is(toks[last + 1], '(')) return null;
+      if (strong(parts)) return { kind: 'strong', last };
+      if (parts.length === 1 && derived.has(parts[0])) return { kind: 'derived', last };
+      return null;
+    },
+  };
 }
 
 // The names a statement starting at token k declares again: a local, a loop variable, a parameter.
@@ -157,39 +330,57 @@ function redeclared(toks, k) {
   return out;
 }
 
-// Uses of possibly-secret results in an operation. `settings` is what secretSettings() read from
-// addons.json (optional). Returns [{ name, tag, line, via, source }]. A local is followed in file
-// order, from the call that set it to the next statement that declares that name again.
+// Uses of possibly-secret results that a secret can't take. `settings` is what secretSettings()
+// read from addons.json (optional). Returns [{ name, tag, line, via, source, use }]. A name is
+// followed in file order, from the call that set it (local a, b = Fn() or a = Fn()) to the next
+// statement that declares or assigns it again. A test of a name clears its uses in the same
+// function only (and the functions written inside it).
 function secretUses(src, index, settings) {
   const toks = lex(src);
   const { locals } = declarations(toks);
+  const aliases = aliasesOf(toks);
+  const tests = testsOf(toks, aliases, settings);
+  const ranges = functionRanges(toks);
   const out = [];
-  const held = new Map(); // local name -> { fn, tag, source }
-  const tested = new Set();
-  const testNames = testNamesOf(toks, settings);
+  const held = new Map(); // name -> { fn, tag, source, kind }
+  const tested = new Map(); // name -> [range]
   for (let k = 0; k < toks.length; k++) {
-    if (toks[k].t === 'name' && testNames.has(toks[k].v) && is(toks[k + 1], '(') && toks[k + 2] && toks[k + 2].t === 'name') tested.add(toks[k + 2].v);
+    if (toks[k].t !== 'name' || is(toks[k - 1], '.') || is(toks[k - 1], ':')) continue;
+    const test = tests.at(k);
+    if (!test || !toks[test.last + 2] || toks[test.last + 2].t !== 'name') continue;
+    const prev = toks[k - 1];
+    if (test.kind === 'derived' && !(prev && prev.t === 'kw' && TRUTH_BEFORE.has(prev.v))) continue;
+    const name = toks[test.last + 2].v;
+    if (!tested.has(name)) tested.set(name, []);
+    tested.get(name).push(innermost(ranges, k));
   }
+  const isTested = (name, k) => (tested.get(name) || []).some((r) => r[0] <= k && k <= r[1]);
+  const report = (uses, kind, hit) => {
+    for (const use of uses) if (use === 'op' || TAKES[use].has(kind)) { out.push(Object.assign({ use }, hit)); return; }
+  };
   for (let k = 0; k < toks.length; k++) {
     const tok = toks[k];
     if (tok.t === 'kw') redeclared(toks, k).forEach((name) => held.delete(name));
+    if (is(tok, '=')) (assignedNames(toks, k + 1) || []).forEach((name) => held.delete(name));
     if (tok.t !== 'name') continue;
     const prev = toks[k - 1];
     if (is(prev, '.') || is(prev, ':')) continue;
-    const call = secretCall(toks, k, index, locals, settings);
+    const call = secretCall(toks, k, index, locals, aliases, settings);
     if (call) {
-      const { fn, tag, results, source, close } = call;
+      const { fn, tag, results, types, source, close } = call;
       const can = (n) => !results || results.has(n);
-      if (can(1) && (isOp(toks[close + 1]) || isOp(prev))) out.push({ name: fn, tag, line: tok.line, source });
-      // local a, b = Fn(...)  with nothing after the call (with a "," after it, only a gets a result)
-      const names = isOp(toks[close + 1]) ? null : localNames(toks, k);
+      if (can(1)) report(usesOf(toks, k, close), kindOf(types, 1), { name: fn, tag, line: tok.line, source });
+      // local a, b = Fn(...) or a, b = Fn(...) with nothing after the call (with a "," after it,
+      // only a gets a result)
+      const names = isOp(toks[close + 1]) || is(toks[close + 1], '.') || is(toks[close + 1], ':') ? null : assignedNames(toks, k);
       const kept = names && is(toks[close + 1], ',') ? names.slice(0, 1) : names || [];
-      kept.forEach((name, i) => { if (can(i + 1)) held.set(name, { fn, tag, source }); });
+      kept.forEach((name, i) => { if (can(i + 1)) held.set(name, { fn, tag, source, kind: kindOf(types, i + 1) }); });
+      k = Math.max(k, chainAt(toks, k).last);
       continue;
     }
     const from = held.get(tok.v);
-    if (from && !tested.has(tok.v) && !is(toks[k + 1], '=') && (isOp(toks[k + 1]) || isOp(prev))) {
-      out.push({ name: from.fn, tag: from.tag, line: tok.line, via: tok.v, source: from.source });
+    if (from && !isTested(tok.v, k) && !(is(toks[k + 1], '=') && statementStart(toks, k))) {
+      report(usesOf(toks, k, k), from.kind, { name: from.fn, tag: from.tag, line: tok.line, via: tok.v, source: from.source });
     }
   }
   return out;
@@ -282,14 +473,16 @@ function gate(gateName, scan, describe, okText, prepare = () => ({})) {
   };
 }
 
+const callText = (name) => (name.includes('(') ? name : `${name}()`);
 const secretGate = gate('secret', secretUses,
-  (h) => `${h.via ? `${h.via}, the result of ${h.name}()` : `the result of ${h.name}()`}, can be a secret value (${h.tag}) and is used in an operation: test it with issecretvalue() first`,
+  (h) => `${h.via ? `${h.via}, the result of ${callText(h.name)}` : `the result of ${callText(h.name)}`}, can be a secret value (${h.tag}) and ${USE_TEXT[h.use] || USE_TEXT.op}: test it with issecretvalue() first`,
   'no operation on a possibly secret result',
   (cfg) => {
     const settings = secretSettings(cfg);
     if (settings.error) return settings;
     const tests = settings.tests.size;
-    const note = [settings.count && `${settings.count} source(s)`, tests && `${tests} test(s)`].filter(Boolean).join(' and ');
+    const guards = settings.guards.size;
+    const note = [settings.count && `${settings.count} source(s)`, tests && `${tests} test(s)`, guards && `${guards} guard(s)`].filter(Boolean).join(' and ');
     return { settings, note: note && `${note} from addons.json` };
   });
 const taintGate = gate('taint', taintWrites,

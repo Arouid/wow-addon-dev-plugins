@@ -11,7 +11,7 @@ const { lex, usesOf } = require('./luascan');
 const { luaFiles } = require('./workspace');
 
 const FLAVOR_BRANCH = { retail: 'live', forever: 'forever', classic_era: 'classic_era' };
-const INDEX_FORMAT = 4;
+const INDEX_FORMAT = 5;
 const LIVE = 1; // seen in code the client loads
 const SHIM = 2; // seen in a Blizzard_Deprecated* addon
 const OTHER = 4; // seen in a folder kept for another client
@@ -161,17 +161,21 @@ function indexLua(index, src, bit, isDocs) {
       const type = toks[k + 2] && toks[k + 2].v === 'Type' && toks[k + 4] && toks[k + 4].t === 'str' ? toks[k + 4].v : null;
       if (key === 'Namespace') namespace = tok.v;
       else if (key === 'LiteralName') mark(index.events, tok.v, bit);
-      else if (key === 'Name' && type === 'Function') docFunctions.push({ name: tok.v, secret: secretTag(toks, k + 5) });
+      else if (key === 'Name' && type === 'Function') {
+        const secret = secretTag(toks, k + 5);
+        docFunctions.push({ name: tok.v, secret, returns: secret ? returnTypes(toks, k + 5) : null });
+      }
       else if (key === 'Name' && type === 'Enumeration') mark(index.pairs, `Enum.${tok.v}`, bit);
       else if (key === 'Name' && type === 'Constants') mark(index.pairs, `Constants.${tok.v}`, bit);
     }
   }
-  for (const { name, secret } of docFunctions) {
+  for (const { name, secret, returns } of docFunctions) {
     mark(index.members, name, bit);
     if (namespace) mark(index.pairs, `${namespace}.${name}`, bit);
     else mark(index.globals, name, bit);
     if (!namespace) mark(index.defs, name, bit);
     if (secret) index.secret[namespace ? `${namespace}.${name}` : name] = secret;
+    if (secret && returns) index.secretTypes[namespace ? `${namespace}.${name}` : name] = returns;
   }
   if (namespace) mark(index.defs, namespace, bit);
   if (namespace) mark(index.globals, namespace, bit);
@@ -186,6 +190,28 @@ function secretTag(toks, k) {
   return null;
 }
 
+// The declared type of each return of the function entry that token k is inside ("number",
+// "bool", "SpellCooldownInfo"...), in order; [] when the entry has no Returns block.
+function returnTypes(toks, k) {
+  let depth = 0;
+  for (; toks[k]; k++) {
+    const tok = toks[k];
+    if (tok.t === 'str') continue;
+    if (tok.v === '{') depth++;
+    else if (tok.v === '}' && --depth < 0) return [];
+    else if (depth === 0 && tok.v === 'Returns' && toks[k + 1] && toks[k + 1].v === '=' && toks[k + 2] && toks[k + 2].v === '{') break;
+  }
+  const types = [];
+  depth = 0;
+  for (k += 2; toks[k]; k++) {
+    const tok = toks[k];
+    if (tok.t !== 'str' && tok.v === '{') depth++;
+    else if (tok.t !== 'str' && tok.v === '}' && --depth === 0) break;
+    else if (depth === 2 && tok.v === 'Type' && toks[k + 1] && toks[k + 1].v === '=' && toks[k + 2] && toks[k + 2].t === 'str') types.push(toks[k + 2].v);
+  }
+  return types;
+}
+
 function indexXml(index, src, bit) {
   for (const m of src.matchAll(/[A-Za-z_][A-Za-z0-9_]*/g)) {
     mark(index.globals, m[0], bit);
@@ -196,7 +222,7 @@ function indexXml(index, src, bit) {
 
 function buildIndex(dir, flavor, resources) {
   const { build, key } = sourceKey(dir);
-  const index = { key: `${key}|${resources ? gitHead(resources) : ''}`, build, flavor, engineLists: false, globals: {}, members: {}, pairs: {}, events: {}, templates: {}, defs: {}, secret: {} };
+  const index = { key: `${key}|${resources ? gitHead(resources) : ''}`, build, flavor, engineLists: false, globals: {}, members: {}, pairs: {}, events: {}, templates: {}, defs: {}, secret: {}, secretTypes: {} };
   const addons = path.join(dir, 'Interface', 'AddOns');
   for (const file of walk(fs.existsSync(addons) ? addons : dir)) {
     const rel = path.relative(addons, file).split(path.sep).join('/');
