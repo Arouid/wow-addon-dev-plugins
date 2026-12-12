@@ -4,6 +4,20 @@ Each plugin's `version` in `plugins/<plugin>/.claude-plugin/plugin.json` goes up
 release: Claude Code files an installed plugin by its version, so an update that keeps the same
 number may never reach people who already installed it.
 
+## wow-addon-dev 0.5.39 - 2026-12-12 (Finess's copy)
+
+- `wow-forever-api`, `taint-and-protected-frames.md`, "Menus": the client crash on opening a
+  Menu-system dropdown made by an addon is corrected. Measured on build 71346 (2026-12-12,
+  `taintLog` 0, open world): the dropdown opens, no error. Another Forever addon's author ties
+  the old crash to `taintLog 2`. `Menu.ModifyMenu` is safe only when registered before the menu
+  is first built (declared, `Menu.lua:2751-2786`), with the two reported failures (a secret
+  unit, the gamepad interface). The `api-gotcha-reviewer` row follows.
+- `forever-techniques`, new `references/study-2026-12-11.md` and section 19 (the 23:00 UTC
+  study run, own words): a creature's level colour from the game's difficulty answer (measured:
+  the level formula is wrong four levels below), `UpdateTooltip` keeps added tooltip lines, secret
+  NPC speech and chat bubbles, the secure group header on the release client, the 29 console
+  variables the gamepad interface shadows, Blizzard's pooled settings rows.
+
 ## wow-addon-dev 0.5.38 - 2026-12-11 (Finess's copy)
 
 - `forever-techniques`, `character-and-progress-apis.md` and section 18: the probe line taken

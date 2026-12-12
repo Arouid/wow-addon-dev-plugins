@@ -124,14 +124,30 @@ windows. It blocked the player's movement.
 
 ## Menus
 
-- **Opening a menu of the Menu system from an addon crashes the client.** Forever, 2026-09-27,
-  with a test addon: first click on a `WowStyle1DropdownTemplate` created by an addon
-  (`SetupMenu` + `CreateRadio`), in a city, out of combat → "Fatal Error", assertion
-  `((t)->tt_) == 5` in `ldebug.c`. The stack is 100% Blizzard (`OpenMenu` → `AcquireMenu`,
-  `proxy.ownerRegion = ...` on a frame with `SetPrivateReference`). `MenuUtil.CreateContextMenu`
-  takes the same path. Keep a home-made flyout; try again only after a patch.
-- **Safe: `Menu.ModifyMenu(tag, fn)`**, which adds lines to a menu that Blizzard opens; the
-  callbacks run under `securecallfunction`. Tags: `MENU_UNIT_PLAYER`, `_TARGET`, `_PARTY`,
+- **A Menu-system dropdown made by an addon opens fine with the taint log off.** Forever
+  1.60.1 build 71346, 2026-12-12, `taintLog` 0, open world, out of combat: a `DropdownButton`
+  on `WowStyle1DropdownTemplate`, filled with `SetupMenu` + `CreateRadio` from a `/run` line,
+  opened its menu on the first click, the radio line checked, no error. **This corrects the
+  earlier entry**: on 2026-09-27 the same gesture (a test addon, in a city, out of combat)
+  ended in "Fatal Error", assertion `((t)->tt_) == 5` in `ldebug.c`, with a stack all in
+  Blizzard's code (`OpenMenu` → `AcquireMenu`, `proxy.ownerRegion = ...` on a frame with
+  `SetPrivateReference`). That session's `taintLog` level wasn't written down; the author of
+  another Forever addon (ClassicUA, which has used this dropdown in its options since
+  2026-09-25) reports that the crash comes from `taintLog 2` plus opening such a menu. So:
+  Blizzard's dropdown is usable; turn the taint log off before opening one (level 2 is
+  untried on 71346). `MenuUtil.CreateContextMenu` goes through the same `OpenMenu` path
+  (untried since). Under the gamepad interface, menus opened from addon code are reported to
+  taint or fail by two other addons (2026-11).
+- **`Menu.ModifyMenu(tag, fn)`**, which adds lines to a menu that Blizzard opens: the
+  callbacks run under `securecallfunction` **when you register before the menu is first
+  built** (at file load). On a tag Blizzard has already built once, `ModifyMenu` calls `fn`
+  at once from your own code and, when the menu's owner is a dropdown button, calls its
+  `SignalUpdate()` from your code too (`Blizzard_Menu/Menu.lua:2751-2786`, build 71346,
+  declared). To change a menu late, post-hook `Menu.PopulateDescription` and act on
+  `description.tag` (reported by ClassicUA). Reported broken on a unit the client keeps
+  secret (in a dungeon, Blizzard's own size arithmetic errors on every right-click) and
+  frozen under the gamepad interface (Social Diary, 2026-11): ask `issecretvalue` of the
+  context's name before adding lines. Tags: `MENU_UNIT_PLAYER`, `_TARGET`, `_PARTY`,
   `_RAID_PLAYER`, `MENU_UNIT_FRIEND`, `_FRIEND_OFFLINE`; `Menu.PrintOpenMenuTags()` lists them.
   Blizzard's guide ships with the UI source:
   `Interface/AddOns/Blizzard_Menu/11_0_0_MenuImplementationGuide.lua`.

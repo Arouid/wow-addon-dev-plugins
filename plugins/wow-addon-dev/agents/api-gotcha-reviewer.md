@@ -65,7 +65,7 @@ Each line: what to spot → the reference that says why and what to ask for.
 | Capturing recipes with `GetFilteredRecipeIDs`, or without testing `info.learned`; a scanner not guarded against a LINKED profession view | `professions-and-items.md` |
 | `SetUIPanelAttribute`, `RegisterUIPanel`, `UIPanelWindows[...] = ...` (other than `nil`), writes to a Blizzard host frame | `taint-and-protected-frames.md` |
 | `SetParent` onto a Blizzard frame; `Show`/`Hide`/`SetPoint`/`EnableMouse` on a protected frame without an `IsProtected() and InCombatLockdown()` guard; a protected frame in `UISpecialFrames` | `taint-and-protected-frames.md` |
-| `UIDropDownMenu_*`, `HelpPlate.*`, opening a Menu-system dropdown (`WowStyle1DropdownTemplate`, `SetupMenu`, `MenuUtil.CreateContextMenu`), grabbing the keyboard | `taint-and-protected-frames.md` |
+| `UIDropDownMenu_*`, `HelpPlate.*`, grabbing the keyboard; a Menu-system dropdown (`WowStyle1DropdownTemplate`, `SetupMenu`) opened from addon code under the gamepad interface (works with the taint log off, build 71346); `Menu.ModifyMenu` registered after the menu was first built | `taint-and-protected-frames.md` |
 | A column placed at "parent + N" on a Blizzard frame (draw order) | `taint-and-protected-frames.md` |
 | `UnitName`/`GetUnitName` of ANOTHER unit used as a key or compared without a secret test; an aura-reading loop with no pause on refusal; a `nil` from `GetPlayerAuraBySpellID` taken for "buff gone" (it's `nil` in combat when the aura is secret, no error); a secret saved to SavedVariables | `secret-values-and-lockdowns.md` |
 | An addon send with no instance guard (`InChatMessagingLockdown`) | `secret-values-and-lockdowns.md` |
