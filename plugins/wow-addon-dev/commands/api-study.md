@@ -1,0 +1,48 @@
+---
+description: "Study the client's API surface itself, one slice at a time, with the adversarial researcher: the api-researcher agent picks entries from the API ledger (every documented function, event and structure that carries a secrecy or restriction tag, kept in docs/research/apis.tsv), reads them with their neighbours and Blizzard's own calls, the adversarial-researcher hunts what the engine can draw from the hidden values and which reads might answer plain, then the api-researcher checks every claim against the source, writes the read-only probes and proposes skill edits. A new client build's changed entries come first. --status shows the ledger only; --index refreshes it only."
+argument-hint: "[--slice <family|new>] [--top <n>] [--system <name>] [--api <name> ...] [--unknown] [--status] [--index] [subject]"
+---
+
+# Study the API surface, with the adversarial researcher
+
+From the workspace folder (the one with `addons.json`). `S` below is
+`node "${CLAUDE_PLUGIN_ROOT}/scripts/api-study.js"`.
+
+1. If `$ARGUMENTS` contains `--status`, run `S status`, `S slices` and `S plan --top 20`, relay the
+   three, and stop. If it contains `--index`, run `S index` (after updating the UI source clone, as
+   in the agent's step 1), relay what the build added, changed or removed, and stop.
+
+2. Otherwise you are the conductor of a three-step run. Each agent gets a brief that names the
+   workspace folder, the plugin folder (`${CLAUDE_PLUGIN_ROOT}`) and the report's path once there
+   is one. If this session doesn't offer the `wow-addon-dev:api-researcher` or
+   `wow-addon-dev:adversarial-researcher` agent types (an older copy of the plugin is installed),
+   start a general-purpose agent instead and give it the body of `<plugin>/agents/<name>.md` as the
+   first part of its brief.
+
+   a. **Survey.** Start `api-researcher` for pass 1 with what `$ARGUMENTS` asks: `--slice`, `--top`,
+      `--system`, every `--api`, `--unknown`, and any words left as the subject ("the damage meter",
+      "colours a widget takes from a hidden value"). It returns the path of the run's report, whose
+      last section is the brief.
+
+   b. **Adversarial pass.** Start `adversarial-researcher` yourself, without asking the person: the
+      hand-off is the rule. Give it the report's path, tell it the brief is the section "Brief for
+      the adversarial researcher", and ask it to append its findings to the same report under
+      `## Adversarial pass` (its table first) and to log each idea in
+      `docs/research/workaround-log.md` as it always does. A brief that spans several unrelated
+      systems can go to several researchers at once, each appending its own
+      `### Adversarial pass: <system>` subsection.
+
+   c. **Verify.** Start `api-researcher` again for pass 2 with the report's path. It checks every
+      idea against the source, sorts them, writes the probes, marks the ledger and finishes the
+      report.
+
+3. Give the person: the report's path and summary; the candidates (display only, declared, ready to
+   build guarded); each borderline item as a decision of theirs, one by one, never as a
+   recommendation to build; the probes to run in game, in order, with what each answer changes; the
+   proposed skill edits counted by file. Offer to apply the edits on a branch of the plugin
+   repository or to put the probes into the workspace's probe addon; don't do either unasked.
+   Nothing is **measured** until the person has run the probe in game.
+
+4. The run leaves `docs/research/apis.tsv`, `docs/research/knowledge.md`,
+   `docs/research/workaround-log.md` and the report changed in the workspace: say so, so they get
+   committed together.
