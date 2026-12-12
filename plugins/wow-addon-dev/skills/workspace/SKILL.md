@@ -157,8 +157,11 @@ use the helper, or in `checks` for all of them (an addon still on its own handle
 The `cvar` check is for a workspace that changes game options from addon code. When an addon sets
 one while the game runs, the client tells Blizzard's own code inside that very call (the
 `CVAR_UPDATE` event, the options' callback registry, an event of its own for some options), so
-what those handlers store is written in the addon's taint and stays that way until a `/reload`;
-a protected action that reads it later can be blocked, out of combat too. The sure moment is
+what those handlers store can be written in the addon's taint and stay that way until a `/reload`;
+a protected action that reads it later can be blocked, out of combat too (reported on Retail for
+the combined bags option and vendor sales). Measured on Forever 1.60.1 (build 71346, 2026-12-12)
+for one option only: after an addon switched auto loot from a click, the copy the gamepad action
+bar keeps stayed secure. So the check flags a risk, not a proven fault. The sure moment is
 `PLAYER_LOGOUT`, which a `/reload` fires as well: the change applies at the next login. At the
 addon's own load it helps only for an option no Blizzard code that loaded earlier listens to
 already. `allow` lists the files that may set an option themselves (the addon's own helper that

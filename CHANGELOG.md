@@ -4,6 +4,15 @@ Each plugin's `version` in `plugins/<plugin>/.claude-plugin/plugin.json` goes up
 release: Claude Code files an installed plugin by its version, so an update that keeps the same
 number may never reach people who already installed it.
 
+## wow-addon-dev 0.5.44 - 2026-12-12 (Finess's copy)
+
+- `forever-techniques`: size each button of an engine aura group inside `initializeFrame`. The
+  engine anchors the buttons but gives them no size, and one left at no size draws nothing (a row
+  built without it stayed empty in a fight).
+- `workspace` and the README: the `cvar` check's reason is now a risk, not a proven fault. On
+  Forever build 71346 the one option measured (auto loot, switched from an addon's click) left the
+  gamepad bar's stored copy secure. The taint is reported on Retail for the combined bags option.
+
 ## wow-addon-dev 0.5.43 - 2026-12-12 (Finess's copy)
 
 - `check`, new opt-in `cvar` check: in an addon that turns it on (`"cvar": { "allow": [] }` in

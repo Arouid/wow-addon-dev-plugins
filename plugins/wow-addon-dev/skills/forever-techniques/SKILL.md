@@ -599,7 +599,12 @@ Our own words; each line says how far it is proven.
   does not follow a token by itself: after a target change it kept the last mob's icons until
   `UpdateAllAuras()` (measured; `SetUnit` refreshes only when the token's string changes,
   `Blizzard_AuraContainer.lua:40-54`). Call it on `PLAYER_TARGET_CHANGED` (or the focus, pet and
-  mouseover events) and once at the end of a fight. Build it out of combat. A group stamps
+  mouseover events) and once at the end of a fight. Build it out of combat. **Size every button
+  inside `initializeFrame`**: the engine anchors a group's buttons but never sizes them (the
+  layout's `elementWidth` and `elementHeight` only space the row,
+  `Blizzard_CustomAuraContainer.lua:788-797`), and a button left at no size draws nothing (seen: a
+  row whose setup didn't size its buttons stayed empty in a fight with three DoTs on the target;
+  the measured row above sized them). A group stamps
   `UntrustedLayoutScriptExecution` on its container: anchor nothing of yours to it unless that
   frame inherits `DisableUntrustedLayoutScriptsTemplate`. Pattern after IceHUD (MIT).
 - **A button setup that raises doesn't tell your code.** The container calls `initializeFrame`

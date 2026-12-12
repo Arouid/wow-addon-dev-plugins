@@ -113,7 +113,8 @@ Combat and cvar are the ones you opt into. If your addons wait for the end of a 
 helper of yours, name it (`"combat": { "helper": "MyLib.AfterCombat", "allow": ["MyLib/Queue.lua"] }`)
 and any other place that registers `PLAYER_REGEN_ENABLED` is listed. With `"cvar": { "allow": [] }`,
 every place that changes a game option while the game runs is listed: Blizzard's handlers for that
-option run inside your call and keep what they store tainted until a `/reload`, so set it at
+option run inside your call and can keep what they store tainted until a `/reload` (reported on
+Retail; on Forever the one option measured, auto loot, stayed clean), so set it at
 `PLAYER_LOGOUT` instead (or through a helper of yours whose file you allow). Without their block
 both show `[SKIP]` and never fail.
 
