@@ -586,3 +586,35 @@ the 23:00 UTC run (ClassicUA, Umbra Unit Frames, DynamicCam), in our own words:
   chat bubbles and some tooltips can hold secrets (reported); the secure group header works on the
   release client (reported); the gamepad interface shadows 29 console variables, so `SetCVar`
   shows nothing there (declared); Blizzard's settings rows are pooled (reported).
+
+## 20. Built in a shared library, 2026-12-12 (build 71346)
+
+Our own words; each line says how far it is proven.
+
+- **A row of every aura that passes a filter, drawn by the engine.** `AddAuraGroup(key, filter,
+  options)` on a `CustomAuraContainerTemplate` container
+  (`Blizzard_CustomAuraContainer.lua:286-328`) gives a flowing, sorted row of buttons, in a fight
+  too. Measured (open world, solo): `"HARMFUL"`
+  with the candidate `isFromPlayerOrPlayerPet = true` drew exactly your own DoTs on the target. It
+  does not follow a token by itself: after a target change it kept the last mob's icons until
+  `UpdateAllAuras()` (measured; `SetUnit` refreshes only when the token's string changes,
+  `Blizzard_AuraContainer.lua:40-54`). Call it on `PLAYER_TARGET_CHANGED` (or the focus, pet and
+  mouseover events) and once at the end of a fight. Build it out of combat. A group stamps
+  `UntrustedLayoutScriptExecution` on its container: anchor nothing of yours to it unless that
+  frame inherits `DisableUntrustedLayoutScriptsTemplate`. Pattern after IceHUD (MIT).
+- **A button setup that raises says nothing.** The container calls `initializeFrame` through
+  `securecallfunction` (`Blizzard_AuraContainerFrameProviders.lua:78-79`), so an error never
+  reaches you and the button stays blank: run your setup in `pcall` and report the first error
+  (declared call site; reported by IceHUD).
+- **A cooldown started before a PC restart can read about 49.7 days ahead** (2^32 milliseconds):
+  bring a start more than half that above `GetTime()` back by 2^32 / 1000 seconds before a "time
+  left" sum or a timer. Reported by one Forever addon's changelog; unmeasured here.
+- **Hunting taint while developing**: ask `issecurevariable(table, key)` over the few Blizzard
+  tables your addon goes near, with `rawget` only (no `__index` runs), `canaccesstable` first,
+  never into a frame, a time budget per frame, and note the first addon named for each key. Add
+  `ADDON_ACTION_BLOCKED` and `ADDON_ACTION_FORBIDDEN`: their payload is the addon's name, then
+  the function (`RestrictedActionsDocumentation.lua:75-95`; Blizzard's own handler shows the first
+  as the addon). Declared; idea after Forever++ (MIT). Whether `issecurevariable` names an addon
+  for a table key, not only a global, is unmeasured.
+- Equipment sets, weapon oils and stones, talent picks and the spell book's layout: read
+  `references/character-and-progress-apis.md` (declared).

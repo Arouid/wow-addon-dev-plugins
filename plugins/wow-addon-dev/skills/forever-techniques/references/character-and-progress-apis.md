@@ -50,6 +50,8 @@ rested experience, data not loaded yet). Show a mark for each, not `0` and not a
     Do no Lua work on the value (no sum, comparison, colour or sort), anchor nothing to that
     text, read nothing back. Layout: a live number with its remembered twin beside it is long;
     plan three values to a row, since the text's width can't be measured once it holds a secret.
+    Seen 2026-12-12 in a solo fight (one screenshot): three stats or three schools to a row, each
+    with its twin, fit a 420-pixel column with nothing cut in the middle of a value.
 - **Talents are a trait tree.** `GetNumTalentTabs`, `GetTalentTabInfo`, `GetNumTalents`,
   `GetTalentInfo`, `UnitCharacterPoints` and `GetActiveTalentGroup` are in no file of the build
   (measured 2026-12-10: nil in game, and so is the bare `GetSpecialization`). The route below was
@@ -146,6 +148,34 @@ rested experience, data not loaded yet). Show a mark for each, not `0` and not a
 - `RequestTimePlayed()` prints into the chat window: never call it on your own.
 - `GetXPExhaustion()` returns nil with no rested experience; `UnitXPMax` can be 0 at the level cap.
 
+## Equipment sets, weapon oils and stones, talent picks, the spell book
+
+Read in the UI source of build 71346 on 2026-12-12: **declared**, none of it run in game yet.
+None of these reads carries `HasRestrictions` or a secret tag; test each value all the same.
+
+- **Equipment sets**: `C_EquipmentSet.GetNumEquipmentSets`, `GetEquipmentSetIDs`,
+  `GetEquipmentSetInfo(id)` (nine values: name, icon, ID, worn, item counts...), as the character
+  panel calls them (`Camelot/PaperDollFrame.lua`). `C_EquipmentSet.CanUseEquipmentSets` is
+  declared but no Blizzard file calls it, so whether the manager is on for this game type is
+  unknown. Don't call `GetItemLocations` (reported to crash the client) nor anything that saves,
+  equips or deletes a set. `EQUIPMENT_SETS_CHANGED` says when to read again.
+- **Temporary weapon enchants** (oils, sharpening stones, poisons): `C_Item.GetWeaponEnchantInfo`
+  hands back a table, read the way the buff frame reads it (time left in milliseconds,
+  `Blizzard_BuffFrame/BuffFrame.lua:766-775`); `C_PaperDollInfo.GetTemporaryEnchantmentInfo(slot)`
+  is the other route (the aura container and the deprecated shim use it). A permanent enchant
+  (`Enum.ItemEnchantType` 1) is not a temporary one. No API gives a temporary enchant's name; the
+  only route is the weapon's tooltip. `WEAPON_ENCHANT_CHANGED` says when to read again.
+- **Talent picks**: walk the tree's nodes (`C_Traits.GetTreeNodes`, `GetNodeInfo`, then
+  `GetEntryInfo` and `GetDefinitionInfo` for a name) from the same config ID as the tab totals.
+  A pick's rank is `activeRank`: `currentRank` also counts points only staged in Blizzard's
+  talent window (`Blizzard_TalentButtonSpend.lua:63`, `:86`). A node's tab is the first of its
+  `groupIDs` that is one of the three tabs. Read only: no trait call that commits or resets.
+  `TRAIT_NODE_CHANGED` says when to read again.
+- **The spell book's layout**: `C_SpellBook.GetNumSpellBookSkillLines`,
+  `GetSpellBookSkillLineInfo(index)` (count only the lines whose `shouldHide` is false, as the
+  book does), `GetSpellBookItemType(index, bank)` to tell spells from future spells, and
+  `HasPetSpells` for the pet's book. `SPELLS_CHANGED` says when to read again.
+
 ## Reading the source
 
 - **A folder name doesn't say what the client loads.** The Forever character panel loads its stat
@@ -184,7 +214,8 @@ the fight.
 
 ## Still to measure in game
 
-How often the stat events fire in a fight with procs and buffs, and whether a number drawn live
+The four loadout reads above (whether each answers, and whether any is hidden in a fight); how
+often the stat events fire in a fight with procs and buffs, and whether a number drawn live
 then differs from the remembered one; the same reads in a dungeon and a battleground (in a solo
 fight in the open world identity, gear, talents, professions, skills and Legacy read exactly as
 out of combat); whether the completed count of `GetCategoryNumAchievements` is the account's or

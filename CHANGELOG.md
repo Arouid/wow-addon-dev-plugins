@@ -4,6 +4,17 @@ Each plugin's `version` in `plugins/<plugin>/.claude-plugin/plugin.json` goes up
 release: Claude Code files an installed plugin by its version, so an update that keeps the same
 number may never reach people who already installed it.
 
+## wow-addon-dev 0.5.40 - 2026-12-12 (Finess's copy)
+
+- `forever-techniques`, new section 20: a row of every aura that passes a filter, drawn by the
+  engine (`AddAuraGroup`; measured drawing your own DoTs in a fight, and measured staying on the
+  last mob until `UpdateAllAuras`), a button setup that raises in silence, a cooldown start that
+  reads about 49.7 days ahead after a PC restart (reported), and hunting taint with
+  `issecurevariable` plus the blocked and forbidden events (declared).
+- `character-and-progress-apis.md`: equipment sets, temporary weapon enchants, talent picks and
+  the spell book's layout, read in the source (declared); three values to a row seen fitting in a
+  fight.
+
 ## wow-addon-dev 0.5.39 - 2026-12-12 (Finess's copy)
 
 - `wow-forever-api`, `taint-and-protected-frames.md`, "Menus": the client crash on opening a
