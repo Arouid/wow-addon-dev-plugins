@@ -93,6 +93,18 @@ const TEST_BEFORE = new Set(['if', 'elseif', 'not', 'and', 'or']);
 const testedAfter = (tok) => !!tok && tok.t !== 'str' && TEST_AFTER.has(tok.v);
 const testedBefore = (tok) => !!tok && tok.t === 'kw' && TEST_BEFORE.has(tok.v);
 
+// Index of the "end" (or "until") closing the block whose body starts at token k, or -1. Counts
+// the keywords that open a block (function, do, if, repeat), so while/for count through their "do".
+function blockEnd(toks, k) {
+  let depth = 1;
+  for (; k < toks.length; k++) {
+    if (toks[k].t !== 'kw') continue;
+    if (['function', 'do', 'if', 'repeat'].includes(toks[k].v)) depth++;
+    else if ((toks[k].v === 'end' || toks[k].v === 'until') && --depth === 0) return k;
+  }
+  return -1;
+}
+
 // Names a file declares: locals, parameters and loop variables (file-wide, scope ignored) in
 // `locals`; anything assigned or defined as a function, at any depth of a dotted path, in `defined`.
 function declarations(toks) {
@@ -261,4 +273,4 @@ function templateUse(toks, k, uses) {
   }
 }
 
-module.exports = { lex, declarations, usesOf, is, isCallOpener, KEYWORDS };
+module.exports = { lex, declarations, usesOf, is, isCallOpener, blockEnd, KEYWORDS };

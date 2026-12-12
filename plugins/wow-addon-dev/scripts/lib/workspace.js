@@ -35,6 +35,24 @@ function selectAddons(ws, names) {
   return active.sort();
 }
 
+const isBlock = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
+
+// The settings of one check (secret, taint, combat) for one addon: the workspace's own block,
+// "checks": { "<check>": {...} } at the top of addons.json, then the addon's entry on top of it
+// (lists are joined, any other value is the addon's). "skip" in the addon's entry wins.
+function gateSettings(ws, name, gate) {
+  const own = (ws.addons[name] || {})[gate];
+  if (own === 'skip') return 'skip';
+  const checks = ws.manifest && ws.manifest.checks;
+  const shared = isBlock(checks) && isBlock(checks[gate]) ? checks[gate] : {};
+  const out = {};
+  for (const [key, value] of Object.entries(shared)) out[key] = Array.isArray(value) ? value.slice() : value;
+  for (const [key, value] of Object.entries(isBlock(own) ? own : {})) {
+    out[key] = Array.isArray(value) && Array.isArray(out[key]) ? out[key].concat(value) : value;
+  }
+  return out;
+}
+
 // Every .lua under dir, as paths relative to the workspace with forward slashes. Hidden folders
 // are skipped, and so are folders whose name is in `skip` (compared without case).
 function luaFiles(root, dir, skip = []) {
@@ -70,4 +88,4 @@ function globFiles(root, dir, pattern) {
     .map((name) => path.relative(root, path.join(base, name)).split(path.sep).join('/'));
 }
 
-module.exports = { loadWorkspace, undeclaredAddons, selectAddons, luaFiles, globFiles };
+module.exports = { loadWorkspace, undeclaredAddons, selectAddons, luaFiles, globFiles, gateSettings };

@@ -8,7 +8,8 @@ const os = require('os');
 const path = require('path');
 const { ADDON_GATES, testsGate, localePlan, SIZE_DEFAULTS } = require('./gates');
 const { tocFilesOf } = require('./toc');
-const { luaFiles } = require('./workspace');
+const { luaFiles, gateSettings } = require('./workspace');
+const { combatSettings, combatFiles, EVENT } = require('./combat');
 
 const MARK = 'PlantedBreak7f3a';
 
@@ -101,10 +102,19 @@ const PLANTS = {
       return `a field written on Blizzard's UIParent, in ${rel}`;
     },
   ],
+  combat: [
+    (ctx, name) => {
+      const plan = combatSettings(gateSettings(ctx.ws, name, 'combat'));
+      const rel = plan.helper && combatFiles(ctx, name, plan)[0];
+      if (!rel) return null;
+      append(ctx, rel, `local ${MARK} = CreateFrame("Frame")\n${MARK}:RegisterEvent("${EVENT}")`);
+      return `a frame of its own waiting for ${EVENT}, in ${rel}`;
+    },
+  ],
 };
 
 function hazardFile(ctx, name, gate) {
-  const cfg = ctx.ws.addons[name][gate];
+  const cfg = gateSettings(ctx.ws, name, gate);
   return firstLua(ctx, name, ['Libs'].concat(cfg && Array.isArray(cfg.exclude) ? cfg.exclude : []));
 }
 

@@ -1,6 +1,6 @@
 ---
-description: "Run the addon checks on the workspace: Lua 5.1 syntax (as the game parses it), .toc files (BOM, same Lua files in every .toc), file and function size, missing translations, Blizzard names that aren't in the UI source of the targeted client, and the headless tests in tests/. With --negative, proves the checks themselves by planting one break per check. With no argument, checks every addon marked active in addons.json."
-argument-hint: "[addon ...] [--only syntax,toc,size,locale,api,secret,taint,tests] [--negative]"
+description: "Run the addon checks on the workspace: Lua 5.1 syntax (as the game parses it), .toc files (BOM, same Lua files in every .toc), file and function size, missing translations, Blizzard names that aren't in the UI source of the targeted client, operations on possibly secret values, writes into Blizzard's tables, an addon waiting for the end of a fight outside its helper (opt-in), and the headless tests in tests/. With --negative, proves the checks themselves by planting one break per check. With no argument, checks every addon marked active in addons.json."
+argument-hint: "[addon ...] [--only syntax,toc,size,locale,api,secret,taint,combat,tests] [--negative]"
 allowed-tools: Bash(node:*)
 ---
 
@@ -39,7 +39,12 @@ Then:
    `secret`, can that value be secret where this runs (the tag in the line says when), and is it
    tested or handed to a widget that accepts secrets; for `taint`, does the write land on
    something Blizzard's secure code reads. Fix real ones; list a deliberate one under that check's
-   `"known"` only with the user's go.
+   `"known"` only with the user's go. A `secret` line tagged `("secret.sources" in addons.json)`
+   comes from a helper the workspace declared: the same question, about that helper's result.
+   A `combat` line names a place that registers `PLAYER_REGEN_ENABLED` itself in an addon that
+   opted into one helper for the end of a fight: move that work into the helper the line names, or
+   add the file to `"combat": { "allow": [...] }` with the user's go. `[SKIP] combat ... not
+   configured` is the normal state of an addon that never opted in: mention it once, don't push it.
 6. After fixing, run the same command again and report the new verdict.
 
 With `--negative`, the report is about the checks, not the addons: `[CAUGHT]` lines are the

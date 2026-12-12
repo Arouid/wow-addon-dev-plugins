@@ -4,6 +4,29 @@ Each plugin's `version` in `plugins/<plugin>/.claude-plugin/plugin.json` goes up
 release: Claude Code files an installed plugin by its version, so an update that keeps the same
 number may never reach people who already installed it.
 
+## wow-addon-dev 0.5.41 - 2026-12-12 (Finess's copy)
+
+- `check`, `secret`: knows more sources of hidden values. `secretwrap()` counts as secret (its
+  generated doc carries no `Secret...` tag on its returns). A workspace can declare its own helpers
+  that hand a hidden value back, `"secret": { "sources": [...], "tests": [...] }` in an addon's
+  entry or in a new top-level `"checks"` block for every addon: dotted names of any depth, matched
+  on a call written with the name or ending with it, each with the results that may be secret
+  (`{ "name": "MyLib.LiveStat", "results": [2, 3] }`), and the helpers that ask "is this secret?".
+  `local a, b = Fn()` now follows every name it sets, from the call to the next statement that
+  declares that name again (a parameter, a loop variable, a new local); a local set to
+  `issecretvalue`, and a function of the file that passes its first parameter to it, count as
+  tests. A setting the check can't read fails instead of passing. Run on three Forever addons
+  (about 190 files) with their library's helpers declared, it adds no finding.
+- `check`, new `combat` check, opt-in: in an addon that names the one helper it waits for the end of
+  a fight through (`"combat": { "helper": "...", "allow": [...] }`), a registration of
+  `PLAYER_REGEN_ENABLED` anywhere else is listed (`RegisterEvent`, `RegisterUnitEvent`, a
+  `...Register...` wrapper or `pcall` with the event as a literal, a loop over a literal list that
+  registers each one), outside the allowed files. Without the block it shows `[SKIP]` and never
+  fails. `--only` and `--negative` know it (the planted break: a frame of its own waiting for the
+  event).
+- `workspace` skill, `README`, `/wow-addon-dev:check`: the settings above and how to read the new
+  lines.
+
 ## wow-addon-dev 0.5.40 - 2026-12-12 (Finess's copy)
 
 - `forever-techniques`, new section 20: a row of every aura that passes a filter, drawn by the
