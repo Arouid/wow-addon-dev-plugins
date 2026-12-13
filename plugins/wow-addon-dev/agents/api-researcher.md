@@ -85,9 +85,15 @@ is dropped, and the report says which one.
    Documentation/wowless`, then `git sparse-checkout set --no-cone '/data/products/wowf/*' '/LICENSE*'`
    inside it (about 2 MB; another product folder for another client). They add the names the client
    defines and the docs don't, and their `restricted` / `protected` flags.
-3. `node "<plugin>/scripts/api-study.js" index`. It prints what the build added, changed or removed
-   since the last index. Every changed entry that a skill or `knowledge.md` marks **measured** goes in
-   the report as "re-probe: its tags changed in <build>".
+3. On a new build, `node "<plugin>/scripts/api-study.js" diff` before `index`: it compares the build
+   the ledger was last indexed on with the clone's head, tag by tag and member by member, from
+   git (the clone's history; a shallow clone needs `git fetch --deepen 5 origin <branch>` first).
+   Its section [1] lists the ledger's measured entries whose entry changed, directly or through a
+   structure they hand back: each goes in the report as "re-probe: its tags changed in <build>".
+   Then `node "<plugin>/scripts/api-study.js" index`. It prints what the build added, changed or
+   removed since the last index. Every changed entry that a skill or `knowledge.md` marks
+   **measured** goes in the report the same way. `show` prints an entry's history between builds
+   when `docs/research/apis-history.tsv` exists.
 4. `node "<plugin>/scripts/api-study.js" slices`: how much waits in each family.
 
 ## Step 2: the slice
@@ -96,7 +102,8 @@ Take the caller's slice, system, names or subject if given. Otherwise:
 
 - `new` first, whenever it has waiting entries: a new build is where the client changes its mind;
 - then the family with the best weight that still waits: `takes-secret`, `never-secret`, `aspects`,
-  `hidden`, `access`, `neighbour` (`slices` prints each family's question);
+  `hidden`, `access`, `predicate` (the conditions the tags name, each with the entries that carry
+  it), `neighbour` (`slices` prints each family's question);
 - `restricted`, `no-hook` and `undocumented` are reference work: read them when asked, or when
   nothing else waits. They give "stay clear of it" lines, not features.
 

@@ -26,6 +26,13 @@ node "${CLAUDE_PLUGIN_ROOT}/scripts/patch-diff.js" $ARGUMENTS
 
 3. Then **[2] READ FIRST** (API docs, `.toc` load lists, project constants, Blizzard addons your
    code names) and **[4] WEAK CLUES** (same method name, your call): summarize, don't paste.
+   Section **[3] DOCUMENTED API** names what moved inside a changed entry: a tag gained or lost
+   (`+SecretWhenLossOfControlRestricted`), a tag's new value, and in a changed argument, return,
+   payload or field list the member and its tag (`Fields: specIconID NeverSecret -> SecretValue`).
+   Predicates (the conditions those tags name) are listed as added, removed or changed. Lead with
+   any secrecy change on something the addons read: what was plain may now come back hidden. For
+   a tag-level report crossed with the API ledger's measured facts, see `/wow-addon-dev:api-study
+   --diff`.
 
 4. Say what the report can't see: Gethe mirrors the UI code only. Data, assets and server behavior
    changes are checked in game. If the game says a newer build than the report's "to" version,
@@ -34,7 +41,11 @@ node "${CLAUDE_PLUGIN_ROOT}/scripts/patch-diff.js" $ARGUMENTS
 5. `--next` previews the patch that hasn't shipped: live against the test-realm branch of the same
    client (`forever_ptr`, `ptr`, ...). When that branch isn't ahead, it says so and stops: there is
    nothing to preview. A preview is not a review: it marks nothing, test builds change before
-   release, and the real patch still gets its own run.
+   release, and the real patch still gets its own run. When it starts with a `[WARN]` that the test
+   branch mirrors another product than a test realm of the live one, relay that first: that branch
+   previews nothing, whatever build it carries. It is the case of `forever_ptr`, switched to
+   Forever's old beta product (`wow_classic_beta`) on 2026-12-03; for Forever, watch `forever`
+   itself instead.
 
 6. Don't run `--mark` on your own. Once the user has gone through the report, offer it: it moves the
    clone forward and records this build as reviewed, so the next run starts from here.

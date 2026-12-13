@@ -21,7 +21,7 @@ M.HITS_KEPT = 50      -- hits kept per symbol (a very common name doesn't flood 
 local KIND = {
     func = "function", method = "method", global = "global set", field = "table key",
     xml = "XML frame/template", ["function"] = "API", widget = "widget method", event = "event",
-    enum = "enum", constants = "constants", structure = "structure",
+    enum = "enum", constants = "constants", structure = "structure", predicate = "predicate",
 }
 local CHANGE = { removed = "REMOVED", changed = "changed", added = "added" }
 
@@ -99,7 +99,7 @@ function M.BuildSymbols(acc, apiChanges)
         local needles
         if c.kind == "widget" then
             needles = D.IsDistinctive(c.method) and { { text = c.method, weak = true } } or {}
-        elseif c.kind ~= "structure" then
+        elseif c.kind ~= "structure" and c.kind ~= "predicate" then
             needles = { { text = c.name } }
         end
         if needles then

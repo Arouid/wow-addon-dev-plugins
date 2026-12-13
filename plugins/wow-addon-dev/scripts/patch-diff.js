@@ -9,6 +9,9 @@
 // --next looks ahead instead of back: from the build that is live on <branch> to the one on its
 // test-realm branch (forever_ptr for forever, ptr for live...), which Gethe mirrors before the
 // patch ships. Nothing is marked: it is a preview of what the next patch changes for your addons.
+// Each branch names the product it mirrors in .github/workflows/export.yml; when the test branch's
+// product is not a test realm of the live one (forever_ptr has mirrored Forever's old beta product,
+// wow_classic_beta, since 2026-12-03), the preview says so: that branch shows nothing to come.
 //
 // The clone lives in Documentation/wow-ui-source-<branch>. A local tag, wow-addon-dev/reviewed-<b>,
 // marks the last revision you read: the report runs from it to origin/<branch>, and --mark (after
@@ -23,6 +26,8 @@ const { loadWorkspace } = require('./lib/workspace');
 
 const FLAVOR_BRANCH = { retail: 'live', forever: 'forever', classic_era: 'classic_era' };
 const NEXT_BRANCH = { forever: 'forever_ptr', live: 'ptr', classic: 'classic_ptr', classic_era: 'classic_era_ptr' };
+// The product each live branch mirrors, when its export.yml can't be read.
+const LIVE_PRODUCT = { forever: 'wowf', live: 'wow', classic: 'wow_classic', classic_era: 'wow_classic_era' };
 const VALUE_OPTS = ['--root', '--branch', '--source', '--from', '--to'];
 
 function parseArgs(argv) {
@@ -72,6 +77,27 @@ function revOf(git, ref) {
 function versionOf(git, ref) {
   const r = git('cat-file', '-p', `${ref}:version.txt`);
   return r.ok ? r.out : '?';
+}
+
+// The product a branch's export workflow mirrors ("product: wowf"), or null.
+function productOf(git, ref) {
+  const r = git('cat-file', '-p', `${ref}:.github/workflows/export.yml`);
+  if (!r.ok) return null;
+  const m = /^\s*product:\s*['"]?([\w.-]+)/m.exec(r.out);
+  return m ? m[1] : null;
+}
+
+// A warning when the test branch mirrors something other than a test realm of the live product
+// (wowt for wow, wow_classic_ptr for wow_classic: the live name and a suffix), else null.
+function productWarning(liveProduct, testProduct, branch, next) {
+  if (!liveProduct || !testProduct) return null;
+  if (testProduct === liveProduct) {
+    return `[WARN] ${next} mirrors the live product itself ("${testProduct}"): it can only follow live, so it previews nothing.`;
+  }
+  if (testProduct.startsWith(liveProduct)) return null;
+  return `[WARN] ${next} mirrors the product "${testProduct}", not a test realm of ${branch}'s live product "${liveProduct}" ` +
+    `(.github/workflows/export.yml): whatever build it carries, it is no preview of the next ${branch} patch. ` +
+    'Watch the live branch for new builds instead.';
 }
 
 function mark(git, branch, to, tag) {
@@ -138,6 +164,8 @@ function previewNext(opts, git, branch) {
   const live = versionOf(git, from);
   const test = versionOf(git, to);
   const build = (v) => Number(String(v).split('.').pop()) || 0;
+  const warning = productWarning(productOf(git, from) || LIVE_PRODUCT[branch], productOf(git, to), branch, next);
+  if (warning) out.push(warning);
   out.push(`Looking ahead on ${branch}: live is ${live}, the test realm (${next}) is ${test}.`);
   if (revOf(git, from) === revOf(git, to) || build(test) <= build(live)) {
     out.push(`The test realm is not ahead of live: no next patch to preview yet.`, '', IN_GAME);
@@ -197,4 +225,4 @@ function main(argv) {
 
 if (require.main === module) process.exitCode = main(process.argv.slice(2));
 
-module.exports = { main, parseArgs, pickBranch, run };
+module.exports = { main, parseArgs, pickBranch, run, productWarning };

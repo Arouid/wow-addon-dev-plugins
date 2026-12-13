@@ -91,7 +91,10 @@ function parseValue(toks, k) {
   return [undefined, k + 1];
 }
 
-// Every `local Name = { ... }` at the top of a documentation file, as parsed tables.
+// Every `local Name = { ... }` at the top of a documentation file, as parsed tables. About a third
+// of the files hold a table with no Name: shared structures, enums, constants and the predicates
+// (the conditions a tag such as SecretWhenUnitAuraRestricted names). Those are kept too, with the
+// local's name in $local (SpellShared, SecretPredicates).
 function parseDocFile(src) {
   const toks = lex(src);
   const out = [];
@@ -100,7 +103,10 @@ function parseDocFile(src) {
     if (t.t === 'kw' && t.v === 'local' && toks[k + 1] && toks[k + 1].t === 'name' &&
         toks[k + 2] && toks[k + 2].v === '=' && toks[k + 3] && toks[k + 3].v === '{') {
       const [table, next] = parseTable(toks, k + 3);
-      if (table && !Array.isArray(table) && table.Name) out.push(table);
+      if (table && !Array.isArray(table)) {
+        Object.defineProperty(table, '$local', { value: toks[k + 1].v, enumerable: false });
+        out.push(table);
+      }
       k = next - 1;
     }
   }
@@ -109,10 +115,17 @@ function parseDocFile(src) {
 
 // ---- Entries ----------------------------------------------------------------------------------
 
-// A tag's value as short text: true -> '', a string as is, a list of Enum.X.Y -> Y+Y.
+// A tag's value as short text: true -> '', a string as is, a list of Enum.X.Y -> Y+Y, a list of
+// records ({ Argument = "self", Aspect = Enum.ForbiddenAspect.AddAnimations }) -> self:AddAnimations,
+// the record's values in the order of its sorted keys.
+const lastPart = (x) => String(x).split('.').pop();
 function tagText(v) {
   if (v === true) return '';
-  if (Array.isArray(v)) return v.map((x) => String(x).split('.').pop()).join('+');
+  if (Array.isArray(v)) {
+    return v.map((x) => (x && typeof x === 'object'
+      ? Object.keys(x).sort().map((k) => lastPart(x[k])).join(':')
+      : lastPart(x))).join('+');
+  }
   if (v && typeof v === 'object') return Object.keys(v).join('+');
   return String(v);
 }
@@ -170,25 +183,40 @@ function apiKey(system, name) {
   return name;
 }
 
-// Every function, event and tagged structure of a clone, in file order. Each entry:
-// { api, kind, system, file, line, tags, fields, argTags, args, returns, payload, names }, where
-// file is relative to the clone and names are the words a note would use for it.
-function readDocs(cloneDir) {
+// The documentation files of a clone (or of a folder holding an extracted tree), as
+// [{ name, text }] sorted by name.
+function docFiles(cloneDir) {
   const dir = path.join(cloneDir, DOCS_DIR);
   if (!fs.existsSync(dir)) {
     throw new Error(`No generated API docs at ${dir}. Clone Gethe/wow-ui-source for the client first.`);
   }
+  return fs.readdirSync(dir).filter((n) => n.endsWith('.lua')).sort()
+    .map((name) => ({ name, text: fs.readFileSync(path.join(dir, name), 'utf8') }));
+}
+
+// Every function, event, tagged structure and predicate of a clone, in file order. Each entry:
+// { api, kind, system, file, line, tags, fields, argTags, args, returns, payload, names }, where
+// file is relative to the clone and names are the words a note would use for it.
+function readDocs(cloneDir, opts = {}) {
+  return docEntries(docFiles(cloneDir), opts);
+}
+
+// The same from files already read ([{ name, text }], from a folder or from git). opts.all adds
+// what the ledger has no use for but a diff between builds does: untagged structures, enums
+// (Enum.X), constants (Constants.X) and callback types, with their members.
+function docEntries(files, opts = {}) {
   const entries = [];
-  for (const name of fs.readdirSync(dir).filter((n) => n.endsWith('.lua')).sort()) {
-    const rel = path.join(DOCS_DIR, name).split(path.sep).join('/');
-    for (const sys of parseDocFile(fs.readFileSync(path.join(dir, name), 'utf8'))) {
+  for (const { name, text } of [...files].sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))) {
+    const rel = `${DOCS_DIR.split(path.sep).join('/')}/${name}`;
+    for (const sys of parseDocFile(text)) {
+      const system = sys.Name || sys.$local;
       const kindOfFn = sys.Type === 'ScriptObject' ? 'method' : 'function';
       for (const fn of Array.isArray(sys.Functions) ? sys.Functions : []) {
         if (!fn || !fn.Name) continue;
         const args = Array.isArray(fn.Arguments) ? fn.Arguments : [];
         const returns = Array.isArray(fn.Returns) ? fn.Returns : [];
         entries.push({
-          api: apiKey(sys, fn.Name), kind: kindOfFn, system: sys.Name, file: rel, line: fn.$line,
+          api: apiKey(sys, fn.Name), kind: kindOfFn, system, file: rel, line: fn.$line,
           tags: tagsOf(fn), fields: fieldTags(returns), argTags: fieldTags(args),
           args, returns, names: [fn.Name],
         });
@@ -198,20 +226,47 @@ function readDocs(cloneDir) {
         const payload = Array.isArray(ev.Payload) ? ev.Payload : [];
         const literal = ev.LiteralName || ev.Name;
         entries.push({
-          api: literal, kind: 'event', system: sys.Name, file: rel, line: ev.$line,
+          api: literal, kind: 'event', system, file: rel, line: ev.$line,
           tags: tagsOf(ev), fields: fieldTags(payload), payload, names: [literal],
         });
       }
       for (const t of Array.isArray(sys.Tables) ? sys.Tables : []) {
-        if (!t || t.Type !== 'Structure') continue;
-        const fields = fieldTags(t.Fields);
-        const tags = tagsOf(t);
-        if (Object.keys(fields).length === 0 && Object.keys(tags).length === 0) continue;
-        entries.push({
-          api: t.Name, kind: 'structure', system: sys.Name, file: rel, line: t.$line,
-          tags, fields, structFields: Array.isArray(t.Fields) ? t.Fields : [], names: [t.Name],
-        });
+        if (!t || !t.Name) continue;
+        const base = { system, file: rel, line: t.$line, names: [t.Name], typeName: t.Name };
+        if (t.Type === 'Structure') {
+          const fields = fieldTags(t.Fields);
+          const tags = tagsOf(t);
+          if (!opts.all && Object.keys(fields).length === 0 && Object.keys(tags).length === 0) continue;
+          entries.push({ ...base, api: t.Name, kind: 'structure', tags, fields,
+            structFields: Array.isArray(t.Fields) ? t.Fields : [] });
+        } else if (!opts.all) {
+          continue;
+        } else if (t.Type === 'Enumeration') {
+          entries.push({ ...base, api: `Enum.${t.Name}`, kind: 'enum', tags: {}, fields: {},
+            members: Array.isArray(t.Fields) ? t.Fields : [] });
+        } else if (t.Type === 'Constants') {
+          entries.push({ ...base, api: `Constants.${t.Name}`, kind: 'constants', tags: {}, fields: {},
+            members: Array.isArray(t.Values) ? t.Values : [] });
+        } else if (t.Type === 'CallbackType') {
+          entries.push({ ...base, api: t.Name, kind: 'callback', tags: tagsOf(t), fields: {},
+            args: Array.isArray(t.Arguments) ? t.Arguments : [] });
+        }
       }
+      // A predicate is the condition a tag of the same name stands for (Type Secret: the value comes
+      // back hidden while it holds; Precondition: the call fails as its FailureMode says).
+      for (const p of Array.isArray(sys.Predicates) ? sys.Predicates : []) {
+        if (!p || !p.Name) continue;
+        entries.push({ api: p.Name, kind: 'predicate', system, file: rel, line: p.$line,
+          tags: { Type: String(p.Type || ''), ...tagsOf(p) }, fields: {}, names: [p.Name], users: [] });
+      }
+    }
+  }
+  // Who carries each predicate: the entries whose tags name it.
+  const preds = new Map(entries.filter((e) => e.kind === 'predicate').map((e) => [e.api, e]));
+  if (preds.size) {
+    for (const e of entries) {
+      if (e.kind === 'predicate') continue;
+      for (const tag of Object.keys(e.tags || {})) if (preds.has(tag)) preds.get(tag).users.push(e.api);
     }
   }
   return entries;
@@ -278,6 +333,6 @@ function readWowless(dir) {
 }
 
 module.exports = {
-  DOCS_DIR, parseDocFile, parseValue, readDocs, readStructures, cloneBuild, readWowless,
-  tagsOf, fieldTags, formatTags, parseTags, apiKey,
+  DOCS_DIR, SHAPE, parseDocFile, parseValue, readDocs, docFiles, docEntries, readStructures, cloneBuild,
+  readWowless, tagsOf, tagText, fieldTags, formatTags, parseTags, apiKey,
 };

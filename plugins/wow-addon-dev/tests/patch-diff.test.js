@@ -5,7 +5,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { spawnSync } = require('child_process');
-const { main, pickBranch } = require('../scripts/patch-diff');
+const { main, pickBranch, productWarning } = require('../scripts/patch-diff');
 const { findLua, makeScratch, runLua } = require('../scripts/lib/lua');
 
 const LUA = (() => {
@@ -146,4 +146,26 @@ test('--next: previews the test-realm branch against live, and says so when ther
   assert.equal(git(clone, 'tag'), '', 'nothing is marked as read');
 
   assert.equal(run(['--root', root, '--next', '--mark']).code, 1);
+  assert.doesNotMatch(r.out, /\[WARN\]/, 'no export.yml on either branch: nothing to warn about');
+
+  // The test branch switched to another product (forever_ptr on 2026-12-03): a clear warning.
+  const yml = (product) => `name: Extract interface files from CDN\njobs:\n  build:\n    steps:\n      - uses: Gethe/wow-ui-source@automation\n        with:\n          product: ${product}\n`;
+  write(origin, '.github/workflows/export.yml', yml('wow_classic_beta'));
+  git(origin, 'add', '-A');
+  git(origin, 'commit', '-q', '-m', 'TACT product update');
+  git(origin, 'checkout', '-q', 'forever');
+  write(origin, '.github/workflows/export.yml', yml('wowf'));
+  git(origin, 'add', '-A');
+  git(origin, 'commit', '-q', '-m', 'Monitor wowf product');
+  r = run(['--root', root, '--next']);
+  assert.equal(r.code, 0, r.out);
+  assert.match(r.out, /\[WARN\] forever_ptr mirrors the product "wow_classic_beta", not a test realm of forever's live product "wowf"/);
+});
+
+test('--next: the product check knows a test realm from another product', () => {
+  assert.equal(productWarning('wow', 'wowt', 'live', 'ptr'), null);
+  assert.equal(productWarning('wow_classic_era', 'wow_classic_era_ptr', 'classic_era', 'classic_era_ptr'), null);
+  assert.match(productWarning('wowf', 'wow_classic_beta', 'forever', 'forever_ptr'), /not a test realm of forever's live product "wowf"/);
+  assert.match(productWarning('wowf', 'wowf', 'forever', 'forever_ptr'), /mirrors the live product itself/);
+  assert.equal(productWarning(null, 'wowt', 'live', 'ptr'), null, 'unknown product: no guess');
 });

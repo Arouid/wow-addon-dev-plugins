@@ -4,6 +4,36 @@ Each plugin's `version` in `plugins/<plugin>/.claude-plugin/plugin.json` goes up
 release: Claude Code files an installed plugin by its version, so an update that keeps the same
 number may never reach people who already installed it.
 
+## wow-addon-dev 0.5.46 - 2026-12-13 (Finess's copy)
+
+- `scripts/api-study.js diff --from <build|commit|folder> --to <build|commit|folder>`: the generated
+  API docs of two builds compared tag by tag. A tag gained, lost or given a new value, and in an
+  argument, return, payload or field list the member and its tag (`specIconID NeverSecret ->
+  SecretValue`); signatures, enum and constants members, predicates. Builds come from the clone's
+  git history (a build number finds its commit by Gethe's commit subject; a blobless clone fetches
+  what a commit needs in one request), from `--trees <folder>/<build>`, or from a folder. The report
+  lists first the ledger's measured entries whose entry changed, directly or through a structure
+  they hand back (probe them again), then the changed entries the addons call (a namespace kept in
+  a local is found too), then every secrecy or restriction tag that moved. Without `--from`, it
+  starts at the build the ledger was last indexed on; `--fetch` fetches the branch; `--json`.
+- `scripts/api-study.js history`: `docs/research/apis-history.tsv`, one row per documented entry
+  with the build it appeared in, each build that changed it and what changed, and the build it went
+  away in; a `#builds` row lists the builds read. It carries on from the newest build it holds, so
+  only the rows that moved change. `show`, `plan` and `status` print from it when it exists, `show`
+  with the history of the structures an entry hands back.
+- The docs parser reads the doc tables that have no `Name` (233 of 644 files at Forever 71346):
+  the predicates (kind `predicate`, a new family, each with the entries that carry it) and the
+  shared structures such as `SpellCooldownInfo`. Existing ledger keys are unchanged.
+- A tag holding a list of records prints its content (`ChecksForbiddenAspects=self:AddAnimations`),
+  not `[object Object]`.
+- `patch-diff`: predicates are diffed, and a changed list names the member and the tag that moved.
+  `--next` warns when the test-realm branch mirrors another product than a test realm of the live
+  one, as `forever_ptr` has since 2026-12-03 (Forever's old beta product): it previews nothing.
+- `wow-forever-api`: `C_Navigation.GetDistance` (not `C_InGameNavigation`); the pet's move-to order
+  (70707), the deserialize size limit (70959) and `Enum.ViewRaidSize.Twenty` (71346); 4 of 17 builds
+  moved a secrecy tag; a new section on watching for a client build (which sources carry the
+  secrecy tags). `forever-techniques`: the damage meter's `specIconID` is `SecretValue` since 70707.
+
 ## wow-addon-dev 0.5.45 - 2026-12-12 (Finess's copy)
 
 - New command `/wow-addon-dev:api-study` and agent `api-researcher`: a study of the client's API

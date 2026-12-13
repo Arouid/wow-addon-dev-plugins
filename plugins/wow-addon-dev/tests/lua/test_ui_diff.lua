@@ -145,9 +145,46 @@ for _, c in ipairs(changes) do byName[c.name] = c end
 check(byName["C_Spell.Gone"] and byName["C_Spell.Gone"].change == "removed", "DiffApi: function removed")
 check(byName["C_Spell.Fresh"] and byName["C_Spell.Fresh"].change == "added", "DiffApi: function added")
 check(byName["C_Spell.Kept"] and byName["C_Spell.Kept"].change == "changed"
-      and byName["C_Spell.Kept"].delta[1] == "Arguments", "DiffApi: signature changed, field named")
+      and byName["C_Spell.Kept"].delta[1] == "Arguments: +flag", "DiffApi: signature changed, list and member named")
 check(changes[1].change == "removed", "DiffApi: removed comes first")
 check(D.LoadApiDoc("local x = {", "broken") == nil, "LoadApiDoc: unreadable doc = nil, not an empty list")
+
+-- Secrecy moves inside a list, a tag gained, a tag value moved, and the predicates (modelled on
+-- Forever 70532 -> 70707 and 71139 -> 71309; made up here).
+local function meter(fieldTag, fnTags, argTag, preds)
+    return lines({
+        "local DamageMeter =", "{", "\tName = \"DamageMeter\", Type = \"System\", Namespace = \"C_DamageMeter\",",
+        "\tFunctions = { { Name = \"GetSource\", Type = \"Function\", " .. fnTags,
+        "\t\tArguments = { { Name = \"unit\", Type = \"UnitToken\", Nilable = false" .. argTag .. " } },",
+        "\t\tReturns = { { Name = \"specIconID\", Type = \"number\", Nilable = false, " .. fieldTag .. " },",
+        "\t\t            { Name = \"isLocalPlayer\", Type = \"bool\", Nilable = false, NeverSecret = true } } } },",
+        "\tTables = { { Name = \"Size\", Type = \"Enumeration\", Fields = { { Name = \"Ten\", Type = \"Size\", EnumValue = 0 } } } },",
+        "};", "APIDocumentation:AddDocumentationTable(DamageMeter);",
+        "local Shared =", "{", "\tTables = { },", "\tPredicates = {" .. preds .. "},",
+        "};", "APIDocumentation:AddDocumentationTable(Shared);",
+    })
+end
+local P_OLD = " { Name = \"SecretWhenOld\", Type = \"Secret\" }, { Name = \"RequiresGone\", Type = \"Precondition\", FailureMode = \"ReturnNothing\" } "
+local P_NEW = " { Name = \"SecretWhenOld\", Type = \"Precondition\" }, { Name = \"RequiresPosition\", Type = \"Precondition\", FailureMode = \"ReturnNothing\" } "
+local m1 = assert(D.LoadApiDoc(meter("NeverSecret = true", "SecretArguments = \"AllowedWhenTainted\", SecretWhenOld = true,", "", P_OLD)))
+local m2 = assert(D.LoadApiDoc(meter("SecretValue = true", "SecretArguments = \"AllowedWhenUntainted\", RequiresPosition = true,", ", NeverSecret = true", P_NEW)))
+check(#m1 == 2, "LoadApiDoc: a table with no Name (shared predicates) is captured too")
+local mc = {}
+for _, c in ipairs(D.DiffApi(D.IndexApi(m1), D.IndexApi(m2))) do mc[c.kind .. " " .. c.name] = c end
+local src = mc["function C_DamageMeter.GetSource"]
+local function has(list, text) for _, x in ipairs(list or {}) do if x == text then return true end end return false end
+check(src and has(src.delta, "Returns: specIconID NeverSecret -> SecretValue"), "EntryDelta: the tag that moved inside Returns is named")
+check(src and has(src.delta, "Arguments: unit +NeverSecret"), "EntryDelta: a tag gained by an argument is named")
+check(src and has(src.delta, "+RequiresPosition") and has(src.delta, "-SecretWhenOld"), "EntryDelta: top-level tags gained and lost")
+check(src and has(src.delta, "SecretArguments: AllowedWhenTainted -> AllowedWhenUntainted"), "EntryDelta: a tag's value moved")
+check(not has(src.delta, "Returns: isLocalPlayer +NeverSecret"), "EntryDelta: an unchanged member says nothing")
+check(mc["predicate RequiresPosition"] and mc["predicate RequiresPosition"].change == "added", "DiffApi: a predicate added")
+check(mc["predicate RequiresGone"] and mc["predicate RequiresGone"].change == "removed", "DiffApi: a predicate removed")
+check(mc["predicate SecretWhenOld"] and has(mc["predicate SecretWhenOld"].delta, "Type: Secret -> Precondition"), "DiffApi: a predicate changed, its Type named")
+local e1 = assert(D.LoadApiDoc(meter("", "", "", "")))
+local e2 = assert(D.LoadApiDoc((meter("", "", "", ""):gsub("EnumValue = 0 }", "EnumValue = 0 }, { Name = \"Twenty\", Type = \"Size\", EnumValue = 3 }"))))
+local ec = D.DiffApi(D.IndexApi(e1), D.IndexApi(e2))
+check(#ec == 1 and ec[1].name == "Enum.Size" and has(ec[1].delta, "Fields: +Twenty"), "EntryDelta: an enum member added")
 
 -- Collect: an unreadable doc is NOTED, never skipped.
 local API_DIFF = lines({

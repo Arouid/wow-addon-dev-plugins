@@ -185,6 +185,57 @@ const AURA_DOCS = `local UnitAuras =
 };
 `;
 
+// A doc file whose table has no Name: shared structures and the predicates other files' tags name.
+const SHARED_DOCS = `local SpellShared =
+{
+	Tables =
+	{
+		{
+			Name = "SpellCooldownInfo",
+			Type = "Structure",
+			Fields =
+			{
+				{ Name = "startTime", Type = "number", Nilable = false },
+				{ Name = "isActive", Type = "bool", Nilable = false, NeverSecret = true },
+			},
+		},
+	},
+
+	Predicates =
+	{
+		{
+			Name = "SecretWhenUnitAuraRestricted",
+			Type = "Secret",
+			Documentation = { "Hidden while auras are restricted." },
+		},
+		{
+			Name = "RequiresUnitAuraAccess",
+			Type = "Precondition",
+			FailureMode = "ReturnNothing",
+		},
+	},
+};
+
+APIDocumentation:AddDocumentationTable(SpellShared);
+`;
+
+const ANIM_DOCS = `local SimpleAnimAPI =
+{
+	Name = "SimpleAnimAPI",
+	Type = "ScriptObject",
+
+	Functions =
+	{
+		{
+			Name = "GetProgress",
+			Type = "Function",
+			ChecksForbiddenAspects = { { Argument = "self", Aspect = Enum.ForbiddenAspect.QueryAnimationProgress } },
+			Returns = { { Name = "progress", Type = "number", Nilable = false } },
+		},
+	},
+};
+`;
+
 // A workspace with an addon that names UnitCastingDuration, a CLAUDE.md naming UNIT_COMBAT, and a
 // UI source clone at build 100 (castTag decides whether UnitCastingDuration is tagged).
 function workspace(castTag = 'SecretReturns = true,') {
@@ -196,6 +247,7 @@ function workspace(castTag = 'SecretReturns = true,') {
   write(root, `${GEN}/UnitDocumentation.lua`, UNIT_DOCS(castTag));
   write(root, `${GEN}/SimpleStatusBarAPIDocumentation.lua`, BAR_DOCS);
   write(root, `${GEN}/UnitAuraDocumentation.lua`, AURA_DOCS);
+  write(root, `${GEN}/SpellSharedDocumentation.lua`, SHARED_DOCS);
   write(root, `${UI}/Interface/AddOns/Blizzard_CastingBar/CastingBar.lua`, [
     'local d = UnitChannelDuration(self.unit)',
     'self:RegisterUnitEvent("UNIT_COMBAT", unit)',
@@ -257,6 +309,48 @@ test('readDocs names entries by namespace, script object or global, and splits a
   assert.equal(bar.tags.SecretReturnsForAspect, 'BarValue');
   const cancel = entries.find((e) => e.api === 'C_UnitAuras.CancelAura');
   assert.equal(cancel.tags.SecureHooksAllowed, 'false');
+});
+
+test('tables with no Name are read: shared structures and predicates, with who carries each', () => {
+  const tables = D.parseDocFile(SHARED_DOCS);
+  assert.equal(tables.length, 1);
+  assert.equal(tables[0].Name, undefined);
+  assert.equal(tables[0].$local, 'SpellShared');
+  const root = workspace();
+  const entries = D.readDocs(path.join(root, UI));
+  const cd = entries.find((e) => e.api === 'SpellCooldownInfo');
+  assert.equal(cd.kind, 'structure');
+  assert.equal(cd.system, 'SpellShared');
+  assert.deepEqual(cd.fields, { NeverSecret: ['isActive'] });
+  const pred = entries.find((e) => e.api === 'SecretWhenUnitAuraRestricted');
+  assert.equal(pred.kind, 'predicate');
+  assert.equal(D.formatTags(pred.tags, pred.fields, pred.argTags), 'Type=Secret');
+  assert.deepEqual(pred.users, ['C_UnitAuras.GetAuraDuration']);
+  const pre = entries.find((e) => e.api === 'RequiresUnitAuraAccess');
+  assert.equal(D.formatTags(pre.tags, {}, {}), 'FailureMode=ReturnNothing;Type=Precondition');
+  assert.deepEqual(L.familiesOf(pre), ['predicate']);
+  // Enums, constants and untagged structures only when asked for (diff and history).
+  assert.ok(!entries.some((e) => e.kind === 'enum'));
+  const all = D.readDocs(path.join(root, UI), { all: true });
+  assert.ok(all.some((e) => e.api === 'PlainRow' && e.kind === 'structure'));
+});
+
+test('a tag holding a list of records prints its content, not [object Object]', () => {
+  const [anim] = D.parseDocFile(ANIM_DOCS);
+  const fn = anim.Functions[0];
+  assert.equal(D.tagsOf(fn).ChecksForbiddenAspects, 'self:QueryAnimationProgress');
+  assert.equal(D.tagText([{ Argument: 'leftFontString', Aspect: 'Enum.ForbiddenAspect.RemoveSecretAspects' },
+    { Argument: 'rightFontString', Aspect: 'Enum.ForbiddenAspect.RemoveSecretAspects' }]),
+  'leftFontString:RemoveSecretAspects+rightFontString:RemoveSecretAspects');
+  const root = workspace();
+  write(root, `${GEN}/SimpleAnimAPIDocumentation.lua`, ANIM_DOCS);
+  run(root, 'index');
+  const plan = run(root, 'plan', '--api', 'SimpleAnimAPI:GetProgress', '--top', '50');
+  assert.match(plan.text, /ChecksForbiddenAspects=self:QueryAnimationProgress/);
+  assert.doesNotMatch(plan.text, /object Object/);
+  const show = run(root, 'show', 'SimpleAnimAPI:GetProgress');
+  assert.match(show.text, /tags: ChecksForbiddenAspects=self:QueryAnimationProgress/);
+  assert.doesNotMatch(show.text, /object Object/);
 });
 
 test('families: a NeverSecret argument is not a plain signal, an untagged sibling is a neighbour', () => {
@@ -402,6 +496,13 @@ test('show prints the entry, its nearest siblings and Blizzard call sites', () =
   assert.match(ev.text, /CastingBar\.lua:2/);
   const missing = run(root, 'show', 'NoSuchThing');
   assert.match(missing.text, /not in the generated docs/);
+  // A predicate: who carries it. A structure from a file with no Name: its fields.
+  const pred = run(root, 'show', 'SecretWhenUnitAuraRestricted');
+  assert.match(pred.text, /\(predicate, system SpellShared\)/);
+  assert.match(pred.text, /carried by 1 entry:\s+C_UnitAuras\.GetAuraDuration/);
+  assert.doesNotMatch(pred.text, /Blizzard's code uses it/);
+  const cd = run(root, 'show', 'SpellCooldownInfo');
+  assert.match(cd.text, /isActive: bool\s+\{NeverSecret\}/);
 });
 
 test('slices and status count what waits', () => {
@@ -413,7 +514,9 @@ test('slices and status count what waits', () => {
   assert.match(s.text, /neighbour\s+2\s+2\s+2/);
   const st = run(root, 'status');
   assert.match(st.text, /build 1\.60\.1\.100/);
-  assert.match(st.text, /studied: 0 \(none\), waiting: 9/);
+  assert.match(st.text, /studied: 0 \(none\), waiting: 12/);
+  assert.match(st.text, /History: none yet/);
+  assert.match(s.text, /predicate\s+2\s+2\s+2/);
   assert.equal(run(root, 'plan', '--slice', 'nonsense').code, 1);
   assert.equal(run(root, 'bogus').code, 1);
 });
