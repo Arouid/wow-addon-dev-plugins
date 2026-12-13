@@ -24,16 +24,14 @@ function makeGit(dir) {
 }
 
 // A clone whose top is this folder: a plain folder inside some other repository (a workspace kept
-// in git) doesn't count.
+// in git) doesn't count. Git says it itself (an empty prefix = the top of the work tree): comparing
+// paths fails on Windows, where a folder may come in 8.3 form (RUNNER~1) and git prints long names.
 function isGitClone(dir) {
   if (!fs.existsSync(dir)) return false;
-  const r = makeGit(dir)(['rev-parse', '--show-toplevel']);
-  if (!r.ok || !r.out) return false;
-  try {
-    return fs.realpathSync(path.resolve(r.out)) === fs.realpathSync(dir);
-  } catch {
-    return false;
-  }
+  const r = makeGit(dir)(['rev-parse', '--is-inside-work-tree', '--show-prefix']);
+  if (!r.ok) return false;
+  const lines = r.out.split(/\r?\n/);
+  return lines[0] === 'true' && (lines[1] || '') === '';
 }
 
 // "1.60.1 (71346)" -> { build: '71346', version: '1.60.1.71346' }, else null.
