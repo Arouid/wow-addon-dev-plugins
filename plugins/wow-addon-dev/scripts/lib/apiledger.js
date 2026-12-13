@@ -1,6 +1,7 @@
 'use strict';
 // The API study ledger: one TSV row per documented API entry worth studying (a function, method,
-// event or structure that carries a secrecy or restriction tag, or sits untagged among tagged ones),
+// event or structure that carries a secrecy or restriction tag, or sits untagged among tagged ones,
+// and every predicate: the conditions those tags name),
 // with the families of tags it belongs to, the builds it was seen and changed in, whether the
 // workspace's notes already name it, and what the api-researcher agent made of it.
 // Pure functions here; scripts/api-study.js does the I/O.
@@ -52,6 +53,11 @@ const FAMILIES = [
     question: 'raises when a hidden value is involved: how does an addon ask first, and what is left to show?',
   },
   {
+    name: 'predicate', weight: 2,
+    test: (t, f, e) => !!e && e.kind === 'predicate',
+    question: 'a condition the client checks before hiding a value or refusing a call: when does it hold, which entries carry it, and can an addon ask whether it holds now?',
+  },
+  {
     name: 'neighbour', weight: 2,
     test: () => false, // set by neighbours() below
     question: 'no secret tag, among entries that are hidden or sealed: does it answer plain where they do not? (measure only)',
@@ -77,7 +83,7 @@ const WEIGHT = Object.fromEntries(FAMILIES.map((f) => [f.name, f.weight]));
 const SECRETISH = new Set(['takes-secret', 'never-secret', 'aspects', 'hidden', 'access']);
 
 function familiesOf(entry) {
-  return FAMILIES.filter((f) => f.test(entry.tags || {}, entry.fields || {})).map((f) => f.name);
+  return FAMILIES.filter((f) => f.test(entry.tags || {}, entry.fields || {}, entry)).map((f) => f.name);
 }
 
 // A function or method that returns something, carries no secret tag of any kind, and sits in a

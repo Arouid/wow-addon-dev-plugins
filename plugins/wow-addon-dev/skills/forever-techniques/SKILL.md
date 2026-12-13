@@ -179,10 +179,12 @@ metadata. The gameplay ones, **declared** (to measure):
 | spell loss of control | `isActive`, `shouldReplaceNormalCooldown` |
 | `C_LossOfControl` data | `displayType`, `priority` |
 | `UnitCastingInfo` / `UnitChannelInfo` | `castBarID`, `delayTimeMs`, `isTradeskill`, `isEmpowered`, `numEmpowerStages` |
-| **`C_PvP.GetScoreInfo`** (battleground scoreboard) | `name`, `className`, `classToken`, `faction`, `raceName` |
-| `C_DamageMeter` sources | `classFilename`, `classification`, `isLocalPlayer`, `specIconID`, `deathRecapID` |
+| **`C_PvP.GetScoreInfo`** (battleground scoreboard) | `name`, `className`, `classToken`, `faction`, `raceName`, and since build 70425 `gender`, `honorLevel` |
+| `C_DamageMeter` sources | `classFilename`, `classification`, `isLocalPlayer`, `deathRecapID` (`specIconID` was on this list until build 70707, which made it `SecretValue` in both meter structures) |
 | duration / curve objects | `HasSecretValues()`: ask an object whether it holds secrets |
-Re-list after a patch: `grep -c "NeverSecret = true"` over `Blizzard_APIDocumentationGenerated`.
+Re-list after a patch: `scripts/api-study.js diff` names every field that gained or lost a tag
+between two builds (`grep -c "NeverSecret = true"` over `Blizzard_APIDocumentationGenerated` only
+counts them).
 
 ### Names and identity
 - Names are **"First Surname"** (`GetUnitName(unit, true)`); `UnitName` gives the first name only, and

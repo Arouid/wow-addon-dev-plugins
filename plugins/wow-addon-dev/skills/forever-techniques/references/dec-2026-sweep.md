@@ -108,7 +108,7 @@ Status words follow SKILL.md. "author" = the other addon's author measured it in
   declared.
 - `GetUnitSpeed` is secret in combat; `UnitPosition("player")` stays plain outdoors, in combat too. →
   author, 2026-11-28 (rubertsmann, no license).
-- **Distance to a map point:** `C_InGameNavigation.GetDistance` measures to the super-tracked waypoint,
+- **Distance to a map point:** `C_Navigation.GetDistance` measures to the super-tracked waypoint,
   so set a user waypoint first. Since 71309 it returns nothing where your position is restricted.
 - Your own spec comes from `C_Traits`: the active `CamelotCombat` config's nodes cluster into three
   `posX` bands in classic tab order (Mage: Arcane, Fire, Frost). → author, one Mage (Tgaarden/Gaar.WowAddons

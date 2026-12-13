@@ -276,20 +276,34 @@ down what you saw and when, so the next session doesn't re-learn it.
 After a patch, `/wow-addon-dev:patch-diff` diffs that same clone between the last build you
 reviewed and the latest one, and lists every changed symbol your addons use. Its mark is a local
 git tag in the clone, `wow-addon-dev/reviewed-<branch>`, moved by `--mark` once you've read the
-report. `--next` looks the other way: it compares live with the test-realm branch (`forever_ptr`
-for Forever, `ptr` for retail) when that one carries a higher build, so you see what the next patch
-changes for your addons before it ships. It marks nothing. For Forever, the
-`wow-forever-api` skill holds what's been measured so far.
+report. Changed API docs are named down to the member and the tag that moved (`Fields: specIconID
+NeverSecret -> SecretValue`), predicates included. `--next` looks the other way: it compares live
+with the test-realm branch (`forever_ptr` for Forever, `ptr` for retail) when that one carries a
+higher build, so you see what the next patch changes for your addons before it ships. It marks
+nothing, and it warns when the test branch mirrors another product than a test realm of the live
+one: `forever_ptr` has mirrored Forever's old beta product since 2026-12-03 and previews nothing.
+For Forever, the `wow-forever-api` skill holds what's been measured so far.
 
 The same clone feeds `/wow-addon-dev:api-study`, which studies the API surface itself rather than
 the code that uses it. `scripts/api-study.js index` reads every entry of
 `Blizzard_APIDocumentationGenerated` with its tags into `docs/research/apis.tsv`, sorted into
 families by what a study asks of them (`takes-secret`, `never-secret`, `aspects`, `hidden`,
-`access`, `neighbour` for an untagged entry among tagged ones, `restricted`, `no-hook`, and
+`access`, `predicate`, `neighbour` for an untagged entry among tagged ones, `restricted`, `no-hook`, and
 `undocumented` for names only the client's own lists from wowless carry), and records the build
 each entry was added or changed in, and whether the workspace's notes already name it. `plan`
 gives the next slice, `show <api>` an entry with its nearest siblings and Blizzard's calls,
-`mark` what a run concluded. A new build's changed entries come first in every plan.
+`mark` what a run concluded. A new build's changed entries come first in every plan. The doc files
+whose table has no name are read too: the predicates (the conditions a tag such as
+`SecretWhenUnitAuraRestricted` names, each with the entries that carry it) and shared structures
+such as `SpellCooldownInfo`.
+
+Between builds, `diff --from <build> --to <build>` compares the generated docs of two builds tag by
+tag (from git commits of the clone, found by the build in Gethe's commit subject, or from folders),
+and lists first the entries the ledger marks measured whose entry changed, directly or through a
+structure they return, then the changed entries the addons call. `history` writes
+`docs/research/apis-history.tsv`: for every entry, the build it first appeared in, each build that
+changed it and what changed, the build it went away in. `show` and `plan` print an entry's line from
+it.
 
 ## Habits that saved releases
 

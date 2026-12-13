@@ -76,8 +76,8 @@ set.
 | `references/professions-and-items.md` | `C_TradeSkillUI`, recipes, opening a profession, profession links |
 | `references/mail-trade-auction.md` | attachments, mail between players, taking gold from a stranger's mail (a confirmation first), trade, auction house |
 | `references/ui-rendering-and-assets.md` | textures, icons, world map, minimap, lists, layout |
-| `references/client-and-tooling.md` | SavedVariables, `.toc`, `/reload`, Lua 5.1, deploying |
-| `references/api-changes-70338-71346.md` | what changed between builds 70338 and 71346 (Oct to Dec 2026): newly secret values (loss of control, `UNIT_COMBAT` amounts), forbidden calls, obfuscated GUIDs, realm APIs, new APIs, and Blizzard's stated policy |
+| `references/client-and-tooling.md` | SavedVariables, `.toc`, `/reload`, Lua 5.1, deploying, watching for a new client build (which sources carry the secrecy tags, `forever_ptr` previews nothing) |
+| `references/api-changes-70338-71346.md` | what changed between builds 70338 and 71346 (Oct to Dec 2026): newly secret values (loss of control, `UNIT_COMBAT` amounts, the damage meter's `specIconID`), how often a build moves a secrecy tag (4 of 17), forbidden calls, obfuscated GUIDs, realm APIs, new APIs (the pet's move-to order, 20-player raid size), and Blizzard's stated policy |
 
 ## Adding a fact
 

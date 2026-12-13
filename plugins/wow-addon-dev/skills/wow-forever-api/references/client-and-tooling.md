@@ -80,6 +80,31 @@ To list a guild's members today, read them in game and export them yourself: `C_
 Check again some day: once `realm/index` answers in `dynamic-forever-eu`, the profile data may
 follow.
 
+## Watching for a new client build
+
+Checked 2026-12-13 against the git history of each source.
+
+- **Gethe/wow-ui-source, branch `forever`, is the signal to watch.** One commit per client build,
+  its subject naming the build (`1.60.1 (71346)`). The commit times all fall on :01, :16, :31 or
+  :46 past the hour, so the export most likely polls Blizzard's CDN every 15 minutes. Builds came
+  every 3.5 days on average from 70338 (Oct 10) to 71346 (Dec 9), never more than 11 days apart.
+  A `git ls-remote https://github.com/Gethe/wow-ui-source.git refs/heads/forever` costs nothing and
+  says whether the head moved.
+- **`forever_ptr` previews nothing.** Since 2026-12-03 its export workflow mirrors
+  `wow_classic_beta`, Forever's old beta product, not a test realm of the live product `wowf`. It
+  stopped at 71091, the same docs as live, and was never ahead. `patch-diff --next` warns about it,
+  and there is no Forever preview branch to use instead.
+- **Only Gethe's generated docs carry Forever's secrecy tags** (`SecretArguments`, `NeverSecret`,
+  `SecretWhen…`, the predicates). Ketho's BlizzardInterfaceResources lists names only; it once had a
+  build 20 hours before Gethe (70532) but skipped 71309 and 71346. wowless keeps the client's own
+  lists with `restricted` flags, signatures, CVars and enums, no secrecy tag, and followed Gethe by
+  14 hours to 2.5 days.
+- **On a new build**, from the workspace: `scripts/api-study.js diff --fetch` compares the build the
+  API ledger was last indexed on with the branch's head, tag by tag, and lists first the measured
+  facts whose entry changed (probe them again), then the changed entries your addons call; then
+  `scripts/api-study.js history` adds the build to `docs/research/apis-history.tsv`. A changed tag
+  is a reason to measure again, not a measurement, and server hotfixes never show in the docs.
+
 ## Commands you give the player
 
 - `/run`: **255 characters at most**, prefix included. Past that, the input box cuts silently and

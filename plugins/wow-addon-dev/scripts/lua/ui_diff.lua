@@ -7,7 +7,10 @@
 --      column 0 (`WOW_PROJECT_ID = ...`, which broke an addon on Forever build 70170), keys of a
 --      global table, names of XML frames and templates;
 --   2. the generated API docs (Blizzard_APIDocumentationGenerated): C_* functions, events, enums,
---      compared BETWEEN the two builds after running them in a sandbox.
+--      structures and predicates (the conditions a secrecy tag names), compared BETWEEN the two
+--      builds after running them in a sandbox. A changed argument, return, payload or field list is
+--      named member by member, with the tag that moved ("Returns: specIconID NeverSecret ->
+--      SecretValue").
 --
 -- A hunk header "@@ ... @@ <text>" is NOT read as "the function that holds the change": git has
 -- no Lua driver, it copies the last line starting in column 0 BEFORE the hunk. With Blizzard's
@@ -257,31 +260,120 @@ function M.IndexApi(tables, out)
             local name = (kind == "enum" and "Enum." or kind == "constants" and "Constants." or "") .. tb.Name
             out["T " .. name] = { kind = kind, name = name, entry = tb }
         end
+        for _, p in ipairs(t.Predicates or {}) do
+            if p.Name then out["P " .. p.Name] = { kind = "predicate", name = p.Name, entry = p } end
+        end
     end
     return out
 end
 
--- What differs between two entries: the top fields (Arguments, Returns, SecretArguments...) and,
--- for an enum or a structure, the members added or removed.
+-- Keys of a list member that describe its shape: every other key is a tag (NeverSecret...).
+local MEMBER_SHAPE = {
+    Name = true, Type = true, InnerType = true, Nilable = true, Default = true, Documentation = true,
+    EnumValue = true, Value = true, Mixin = true, StrideIndex = true, NilableContents = true,
+    LiteralName = true,
+}
+local LISTS = { Arguments = true, Returns = true, Payload = true, Fields = true, Values = true }
+
+local function memberShape(m)
+    if m.EnumValue ~= nil then return M.Ser(m.EnumValue) end
+    if m.Value ~= nil then return M.Ser(m.Value) end
+    local t = M.Ser(m.Type)
+    if m.InnerType ~= nil then t = t .. " of " .. M.Ser(m.InnerType) end
+    if m.Nilable then t = t .. "?" end
+    if m.Default ~= nil then t = t .. " = " .. M.Ser(m.Default) end
+    return t
+end
+
+local function memberTags(m)
+    local t = {}
+    for k, v in pairs(m) do
+        if not MEMBER_SHAPE[k] then
+            t[#t + 1] = (v == true) and tostring(k) or (tostring(k) .. "=" .. M.Ser(v))
+        end
+    end
+    table.sort(t)
+    return t
+end
+
+local function minus(a, b)
+    local set, out = {}, {}
+    for _, x in ipairs(b) do set[x] = true end
+    for _, x in ipairs(a) do if not set[x] then out[#out + 1] = x end end
+    return out
+end
+
+-- One list compared member by member: "Returns: +subIcon", "Arguments: -flag",
+-- "Returns: specIconID NeverSecret -> SecretValue", "Returns: count number -> number?",
+-- "Values: LIMIT 32 -> 128", "Returns: reordered".
+local function listDelta(key, old, new)
+    local out, o, n = {}, {}, {}
+    old = type(old) == "table" and old or {}
+    new = type(new) == "table" and new or {}
+    for _, m in ipairs(old) do if type(m) == "table" and m.Name then o[m.Name] = m end end
+    for _, m in ipairs(new) do if type(m) == "table" and m.Name then n[m.Name] = m end end
+    for _, m in ipairs(old) do
+        if type(m) == "table" and m.Name then
+            local nm = n[m.Name]
+            if not nm then
+                out[#out + 1] = key .. ": -" .. m.Name
+            else
+                local os, ns = memberShape(m), memberShape(nm)
+                if os ~= ns then out[#out + 1] = key .. ": " .. m.Name .. " " .. os .. " -> " .. ns end
+                local ot, nt = memberTags(m), memberTags(nm)
+                local gone, got = minus(ot, nt), minus(nt, ot)
+                if #gone > 0 and #got > 0 then
+                    out[#out + 1] = key .. ": " .. m.Name .. " " .. table.concat(gone, "+") .. " -> " .. table.concat(got, "+")
+                elseif #got > 0 then
+                    out[#out + 1] = key .. ": " .. m.Name .. " +" .. table.concat(got, " +")
+                elseif #gone > 0 then
+                    out[#out + 1] = key .. ": " .. m.Name .. " -" .. table.concat(gone, " -")
+                end
+            end
+        end
+    end
+    for _, m in ipairs(new) do
+        if type(m) == "table" and m.Name and not o[m.Name] then
+            local tags = memberTags(m)
+            out[#out + 1] = key .. ": +" .. m.Name .. (#tags > 0 and (" {" .. table.concat(tags, ",") .. "}") or "")
+        end
+    end
+    if key ~= "Fields" and key ~= "Values" then
+        local oc, nc = {}, {}
+        for _, m in ipairs(old) do if type(m) == "table" and m.Name and n[m.Name] then oc[#oc + 1] = m.Name end end
+        for _, m in ipairs(new) do if type(m) == "table" and m.Name and o[m.Name] then nc[#nc + 1] = m.Name end end
+        if table.concat(oc, ",") ~= table.concat(nc, ",") then out[#out + 1] = key .. ": reordered" end
+    end
+    return out
+end
+
+-- What differs between two entries, in the words of a note: a tag gained or lost (+SecretWhenX,
+-- -HasRestrictions), a tag whose value moved (SecretArguments: AllowedWhenTainted ->
+-- AllowedWhenUntainted), and for each changed list (Arguments, Returns, Payload, an enum's or a
+-- structure's Fields, a constants table's Values) the member and the tag or type that moved.
 function M.EntryDelta(old, new)
-    local fields, seen = {}, {}
+    local keys, seen, fields = {}, {}, {}
     for k in pairs(old) do seen[k] = true end
     for k in pairs(new) do seen[k] = true end
     for k in pairs(seen) do
-        if k ~= "Documentation" and M.Ser(old[k]) ~= M.Ser(new[k]) then fields[#fields + 1] = tostring(k) end
+        if k ~= "Documentation" and M.Ser(old[k]) ~= M.Ser(new[k]) then keys[#keys + 1] = tostring(k) end
     end
-    table.sort(fields)
-    local members = old.Fields or old.Values
-    local nmembers = new.Fields or new.Values
-    if members and nmembers then
-        local o, n, plus, minus = {}, {}, {}, {}
-        for _, x in ipairs(members) do o[x.Name or "?"] = true end
-        for _, x in ipairs(nmembers) do n[x.Name or "?"] = true end
-        for k in pairs(n) do if not o[k] then plus[#plus + 1] = "+" .. k end end
-        for k in pairs(o) do if not n[k] then minus[#minus + 1] = "-" .. k end end
-        table.sort(plus); table.sort(minus)
-        for _, x in ipairs(minus) do fields[#fields + 1] = x end
-        for _, x in ipairs(plus) do fields[#fields + 1] = x end
+    table.sort(keys)
+    for _, k in ipairs(keys) do
+        local o, n = old[k], new[k]
+        if LISTS[k] and (type(o) == "table" or type(n) == "table") then
+            local d = listDelta(k, o, n)
+            if #d == 0 then fields[#fields + 1] = k end
+            for _, x in ipairs(d) do fields[#fields + 1] = x end
+        elseif o == nil then
+            fields[#fields + 1] = "+" .. k
+        elseif n == nil then
+            fields[#fields + 1] = "-" .. k
+        elseif (type(o) ~= "table" or proxyPath(o)) and (type(n) ~= "table" or proxyPath(n)) then
+            fields[#fields + 1] = k .. ": " .. M.Ser(o) .. " -> " .. M.Ser(n)
+        else
+            fields[#fields + 1] = k
+        end
     end
     return fields
 end

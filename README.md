@@ -162,6 +162,8 @@ addon its own repository.
 
 Add `--next` to look ahead instead: when the test realm's branch (`forever_ptr`, `ptr`) carries a
 higher build than live, it reports what the next patch changes for your addons, and marks nothing.
+It warns when that branch mirrors another product than a test realm of the live one: `forever_ptr`
+has mirrored Forever's old beta product since 2026-12-03, so for Forever it previews nothing.
 
 It compares the last build of Blizzard's UI code you reviewed with the latest one
 [Gethe/wow-ui-source](https://github.com/Gethe/wow-ui-source) published for the client your addons
@@ -248,6 +250,14 @@ clone into a ledger, `docs/research/apis.tsv`, sorted into families by the quest
 them, with the build each entry appeared or changed in and whether your notes already name it. The
 client's own lists from [wowless](https://github.com/wowless/wowless) (MIT), when cloned next to it,
 add the names the docs leave out.
+
+Between two builds, `scripts/api-study.js diff --from 70532 --to 70707` compares the docs tag by tag
+(read from the clone's git history, so the clone stays where it is) and lists first the entries your
+ledger marks measured whose entry changed, then the changed entries your addons call, then every
+secrecy tag that moved (`DamageMeterCombatSource: specIconID NeverSecret -> SecretValue`).
+`/wow-addon-dev:api-study --diff` runs it on the newest build. `scripts/api-study.js history` keeps
+`docs/research/apis-history.tsv`: for every entry, the build it appeared in, each build that changed
+it and how, the build it went away in.
 
 A run takes one slice (a new build's changed entries first) and goes through three agents. The
 `api-researcher` reads each entry with its nearest siblings and the places Blizzard's own code calls
