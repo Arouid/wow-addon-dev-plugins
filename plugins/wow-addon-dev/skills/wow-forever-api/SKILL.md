@@ -28,7 +28,12 @@ target of each observation. Collected while porting two addons to Forever during
 
 1. **The live client** is the only proof that something exists. A small probe addon that walks
    `_G` and every `C_*` namespace and writes the names into its SavedVariables gives you the real
-   list; read the file after logging out, and copy what you need right away.
+   list; read the file after logging out, and copy what you need right away. Three things keep that
+   list honest: ask `issecurevariable` who set each global and count an addon's instead of listing
+   it, ask `canaccesstable` before walking a namespace, and copy `_G`'s keys first when the walk is
+   spread over several frames (`next` on a table that changed in between can fail). The client's own
+   copy of the API docs is the same generated files the UI source export carries: compare the list
+   with those in your workspace rather than loading `Blizzard_APIDocumentation` in game.
 2. **Code of yours that already works in game**: a function that a working feature calls exists.
 3. **Blizzard's UI source**, branch `forever`. Look in **`Camelot/`** first: when both `Camelot/`
    and `Mainline/` exist, `Camelot/` is what the client loads. `Classic/`, `Vanilla/`, `TBC/`,

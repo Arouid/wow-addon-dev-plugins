@@ -46,6 +46,12 @@ here is one of five ways to still get a decision. Classify a new find by which o
 needing comparable tokens FAIL), `ShouldTotemSlotBeSecret`, `ShouldTotemSpellBeSecret`. Example:
 before `UnitIsUnit(unit, "player")`, `CanCompareUnitTokens` + `ShouldUnitComparisonBeSecret` →
 treat as false when either says no (flyPlateBuffsFixed, `core/units.lua`).
+Only four take no argument (`HasSecretRestrictions`, `ShouldAurasBeSecret`, `ShouldCooldownsBeSecret`,
+`ShouldUnitStatsBeSecret`); the other 23 declare required ones (a unit, a spell, an aura index or
+instance, a slot, a power type; build 71346, 2026-12-13). A snapshot that loops over `C_Secrets` and
+calls each function empty records nothing worth keeping: pass each its documented arguments, and leave
+out the two that need an aura instance or slot unless you already hold one (what an empty call does is
+not measured).
 
 Notes: D is the sanctioned path Blizzard built for hidden values and the most future-proof. A-C rely on
 what the game currently leaves readable; Blizzard has tightened such gaps between builds, so keep
