@@ -111,19 +111,25 @@ an assignment into a Blizzard global, table or named frame. Both give places to 
 take `"known": [...]` or `"skip"` in `addons.json`, per addon or for all of them in a top-level
 `"checks"` block.
 
-Combat and cvar are the ones you opt into. If your addons wait for the end of a fight through one
+Combat, cvar and internal are the ones you opt into. If your addons wait for the end of a fight through one
 helper of yours, name it (`"combat": { "helper": "MyLib.AfterCombat", "allow": ["MyLib/Queue.lua"] }`)
 and any other place that registers `PLAYER_REGEN_ENABLED` is listed. With `"cvar": { "allow": [] }`,
 every place that changes a game option while the game runs is listed: Blizzard's handlers for that
 option run inside your call and can keep what they store tainted until a `/reload` (reported on
 Retail; on Forever the one option measured, auto loot, stayed clean), so set it at
-`PLAYER_LOGOUT` instead (or through a helper of yours whose file you allow). Without their block
-both show `[SKIP]` and never fail.
+`PLAYER_LOGOUT` instead (or through a helper of yours whose file you allow). With
+`"internal": { "allow": [] }`, every place that reads Blizzard's own frames and tables is listed (a
+field of `PlayerFrame`, a getter on a nameplate's frame, a global picked at run time through `_G`,
+the arguments of a hook on Blizzard's code): those hold state Blizzard's code worked out, some of
+it from values the client hides from addons, so a read there is a decision to record, not an
+accident. Each one you keep goes in the `allow` list with a verdict, a date and who decided.
+Without their block the three show `[SKIP]` and never fail.
 
 `/wow-addon-dev:check --negative` checks the checks: on a throwaway copy of the workspace it plants
 one known break per check (a line Lua 5.1 can't parse, a BOM, a listed file that isn't there, an
 over-long function, an untranslated text, a method Blizzard doesn't have, arithmetic on a secret health value, a field
-written on `UIParent`, a frame of its own waiting for the end of a fight, a failing test) and
+written on `UIParent`, a frame of its own waiting for the end of a fight, a field read off
+`WorldFrame`, a failing test) and
 demands that each check turns red. `[ESCAPED]` means a check stayed green on broken code, and
 `[UNPROVEN]` that it was skipped, so it protects nothing yet.
 
