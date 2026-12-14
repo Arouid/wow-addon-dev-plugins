@@ -1,6 +1,6 @@
 ---
 name: workspace
-description: "How a WoW addon workspace set up by wow-addon-dev is organized: addons.json (which folders are addons, the client each one targets, which ones the tools include, the settings of the checks), how a flavor is read from the .toc ## Interface line, what each check of /wow-addon-dev:check catches and how to configure it (Elune, size limits, the locale block, toc parity, your own sources of hidden values, the opt-in combat and cvar rules, headless tests), and how to check a Blizzard API against the UI source of the targeted client instead of from memory. Use when adding or renaming an addon, when a folder seems ignored, when a check fails or is skipped, when writing a headless test, or before calling or keeping a Blizzard API."
+description: "How a WoW addon workspace set up by wow-addon-dev is organized: addons.json (which folders are addons, the client each one targets, which ones the tools include, the settings of the checks), how a flavor is read from the .toc ## Interface line, what each check of /wow-addon-dev:check catches and how to configure it (Elune, size limits, the locale block, toc parity, your own sources of hidden values, the opt-in combat, cvar and internal rules, headless tests), and how to check a Blizzard API against the UI source of the targeted client instead of from memory. Use when adding or renaming an addon, when a folder seems ignored, when a check fails or is skipped, when writing a headless test, or before calling or keeping a Blizzard API."
 ---
 
 # WoW addon workspace
@@ -49,8 +49,8 @@ which build and commit, and what wasn't tried. Write a line only after seeing it
 - `flavor`: a key of `flavors`. A list (`["classic_era", "retail"]`) when one addon ships for
   several clients.
 - `active`: `true` puts the addon in the default set of the workspace tools.
-- `size`, `locale`, `tocParity`, `api`, `secret`, `taint`, `combat`, `cvar`: settings of the checks, below.
-- `checks` (at the top, next to `addons`): settings of the `secret`, `taint`, `combat` and `cvar` checks
+- `size`, `locale`, `tocParity`, `api`, `secret`, `taint`, `combat`, `cvar`, `internal`: settings of the checks, below.
+- `checks` (at the top, next to `addons`): settings of the `secret`, `taint`, `combat`, `cvar` and `internal` checks
   shared by every addon, for what a library embedded in several of them brings (its helpers that
   hand back hidden values, its one way to wait for the end of a fight). An addon's own block adds
   to it (lists are joined, any other value is the addon's) and `"secret": "skip"` in the addon's
@@ -85,6 +85,7 @@ accepts `//`, `goto` and bitwise operators, which the game rejects.
 | `taint` | an assignment to a Blizzard global, to a field of a Blizzard table or named frame, or a `function Blizzard:Name()` definition (names Blizzard defines at top level or in XML). `SlashCmdList`, `StaticPopupDialogs`, `UISpecialFrames` and `_G` are meant to be written. Needs the UI source clone | `"taint": { "known": ["UIPanelWindows"] }` or `"taint": "skip"` |
 | `combat` | opt-in: in an addon that names the one helper it waits for the end of a fight through, a registration of `PLAYER_REGEN_ENABLED` (or of `ADDON_RESTRICTION_STATE_CHANGED`, whose state 0 comes just before it) anywhere else: `RegisterEvent`, `RegisterUnitEvent`, any call named `...Register...` (not `Unregister`, `Deregister`, `IsEventRegistered` or `RegisterMessage`), a name under `registers`, or `EventUtil.ContinueAfterAllEvents`, with the event as a literal argument, in a table handed to the call, handed to `pcall`, or in a list looped into the call (written in the loop or kept in a name the loop walks). Skipped, not passed, until configured | `"combat": { "helper": "MyLib.AfterCombat", "allow": ["MyLib/Queue.lua"], "registers": ["MyLib.Listen"] }` or `"combat": "skip"` |
 | `cvar` | opt-in: in an addon that turned it on, a game option changed while the game runs: a call of `SetCVar` or `SetCVarBitfield` (the global or `C_CVar`'s), direct, handed as the first argument of a call (`pcall`, `xpcall`, a guard of the addon's own), or through a local alias (`local set = C_CVar.SetCVar`, `local CV = C_CVar`). A call inside an `if` that compares the event with `"PLAYER_LOGOUT"` or `"ADDON_LOADED"`, in a function named after one of them, or in a function handed to a call that names one is left alone. Skipped, not passed, until configured | `"cvar": { "allow": ["MyLib/Options.lua"], "helper": "MyLib.SetLater" }` (`"allow": []` is enough to turn it on) or `"cvar": "skip"` |
+| `internal` | opt-in: in an addon that turned it on, a read of Blizzard's own frames and tables: a field, a key or a getter (`Get...`, `Is...`, `Has...`, `Can...`, `Enumerate...`, `Find...`, `Num...`, `Should...`) on a frame or table Blizzard's Lua or XML defines (`UIParent` and `WorldFrame` too), reached by name, through `_G`, a local copy, a helper handed the object and a field name (`rawget(t, k)`, `Field(t, "list")`), or a global picked at run time (`_G[name]`); the same on a frame an API hands over (nameplates, `EnumerateFrames`, `GetMouseFoci`, `frameSources`); a walk with `pairs`; a hook on Blizzard's code (`hooksecurefunc`, `HookScript` on its frame, `TooltipDataProcessor.AddTooltipPostCall`) whose function uses what it is handed. Skipped, not passed, until configured | `"internal": { "allow": [{ "file": "MyAddon/Plates.lua", "object": "C_NamePlate.GetNamePlateForUnit()", "reads": ["GetCenter"], "verdict": "layout", "decided": "2026-12-13", "by": "Me" }], "constants": [...], "frameSources": [...], "callers": [...], "greyFiles": [...] }` (`"allow": []` is enough to turn it on) or `"internal": "skip"` |
 | `tests` | a `check(...)` that's false in `tests/test_*.lua`, or a test file that errors | none |
 
 The `api` check reads text, not the running game. It stays quiet about a name the file tests
@@ -169,6 +170,26 @@ waits for logout, a probe that restores what it changed), with the same path rul
 `helper` only names that function in every line; `exclude` leaves folders out, `Libs` always. An
 alias kept in a table field, a setter reached through a string and Blizzard's Settings API
 aren't followed. Like `combat`, it never runs on an addon that didn't opt in.
+
+The `internal` check is for a workspace that wants every read of Blizzard's internals to be a
+choice someone made. Blizzard's frames and tables hold state its code worked out, on a client
+that hides values from addons some of it was worked out from a hidden one, and nothing promises
+the next build keeps a field's name or meaning. The check doesn't judge a read: it lists it, and
+the addon that keeps it records the decision in `allow`. An entry names the `file` (the path from
+the workspace, or its end), and may narrow to an `object` (the name the line prints, or its start
+before a `.`, `:` or space), to `reads` (the field or getter names) and to `lines`; it carries a
+`verdict`, `decided` (`YYYY-MM-DD`), `by` (who decided) and, best, a `why` in a sentence. The verdicts: `layout` (where a frame
+sits, its size, whether it is shown), `api` (a documented getter called on Blizzard's object),
+`probe` (a measuring tool, not a feature), `review` (kept for now, a decision still owed; the
+summary counts them), and `grey` (a read the person approved on purpose; once `greyFiles` lists
+files, only in those, so it can't spread). An entry that matches nothing any more fails the
+check: a stale decision is removed, not kept. Quiet: writes (the `taint` check's), calls that only
+act (`Show`, `SetPoint`, `AddLine`), a method tested for existence (`X.Method ~= nil`), documented
+namespaces, `Enum`, `Constants`, ALL_CAPS names (constants, global strings), `AnchorUtil`, and the
+names under `constants`. `callers` names the addon's own functions that call the function handed
+to them first (like `pcall`), so `Guard(_G[name], ...)` is a call, not a global handed on; `frameSources` adds APIs that
+hand over Blizzard's frames. A text heuristic leaning towards silence: a frame kept in a table and
+read in another file, or handed to a function of the addon and read there, isn't followed.
 
 `check.js --negative` proves the checks rather than the code: it needs a green run, then plants
 one known break per check on a temp copy and reports `[CAUGHT]`, `[ESCAPED]` (exit code 1: the

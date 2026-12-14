@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 'use strict';
 // Runs the checks on the workspace's addons: syntax (Lua 5.1), toc, size, locale, api, secret,
-// taint, combat and cvar (both opt-in), then the tests.
+// taint, combat, cvar and internal (the last three opt-in), then the tests.
 //
-//   node check.js [addon ...] [--root <workspace>] [--only syntax,toc,size,locale,api,secret,taint,combat,cvar,tests] [--negative]
+//   node check.js [addon ...] [--root <workspace>] [--only syntax,toc,size,locale,api,secret,taint,combat,cvar,internal,tests] [--negative]
 //
 // --negative proves the checks themselves: on a throwaway copy, it plants one known break per
 // check and demands that the check turns red (lib/negative.js). Exit code 1 if a break escapes.
@@ -19,9 +19,9 @@ const { loadWorkspace, undeclaredAddons, selectAddons } = require('./lib/workspa
 const { ADDON_GATES, testsGate } = require('./lib/gates');
 const { negativeRun } = require('./lib/negative');
 
-const ALL = ['syntax', 'toc', 'size', 'locale', 'api', 'secret', 'taint', 'combat', 'cvar', 'tests'];
-const NO_LUA = ['toc', 'api', 'secret', 'taint', 'combat', 'cvar'];
-const USAGE = 'Usage: check.js [addon ...] [--root <workspace>] [--only syntax,toc,size,locale,api,secret,taint,combat,cvar,tests] [--negative]';
+const ALL = ['syntax', 'toc', 'size', 'locale', 'api', 'secret', 'taint', 'combat', 'cvar', 'internal', 'tests'];
+const NO_LUA = ['toc', 'api', 'secret', 'taint', 'combat', 'cvar', 'internal'];
+const USAGE = 'Usage: check.js [addon ...] [--root <workspace>] [--only syntax,toc,size,locale,api,secret,taint,combat,cvar,internal,tests] [--negative]';
 
 function parseArgs(argv) {
   const opts = { names: [], root: process.cwd(), only: ALL, negative: false };
@@ -48,7 +48,7 @@ function parseArgs(argv) {
 const TAG = { ok: '[OK]  ', fail: '[FAIL]', skip: '[SKIP]' };
 
 function printResult(out, r) {
-  out.push(`  ${TAG[r.status]} ${r.gate.padEnd(7)} ${r.summary}`);
+  out.push(`  ${TAG[r.status]} ${r.gate.padEnd(8)} ${r.summary}`);
   for (const line of r.lines) out.push(`         ${line}`);
 }
 
@@ -114,7 +114,7 @@ function negativeReport(out, failed, runTrials) {
     const title = row.addon || 'tests';
     if (title !== group) out.push('', `== ${title}: planted breaks ==`);
     group = title;
-    out.push(`  ${VERDICT[row.verdict]} ${row.gate.padEnd(7)} ${row.what}`);
+    out.push(`  ${VERDICT[row.verdict]} ${row.gate.padEnd(8)} ${row.what}`);
   }
   const count = (v) => rows.filter((r) => r.verdict === v).length;
   const escaped = count('escaped');

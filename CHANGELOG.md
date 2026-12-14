@@ -4,6 +4,20 @@ Each plugin's `version` in `plugins/<plugin>/.claude-plugin/plugin.json` goes up
 release: Claude Code files an installed plugin by its version, so an update that keeps the same
 number may never reach people who already installed it.
 
+## wow-addon-dev 0.5.48 - 2026-12-14 (Finess's copy)
+
+- `check`: a new opt-in check, `internal`. In an addon that turned it on (`"internal": { "allow":
+  [] }` in `addons.json`), every read of Blizzard's own frames and tables is listed: a field, a key
+  or a getter on a frame or table Blizzard's Lua or XML defines, reached by name, through `_G`, a
+  local copy, a helper handed the object and a field name, or a global picked at run time; the same
+  on a frame an API hands over (nameplates, `EnumerateFrames`, `GetMouseFoci`); a walk with
+  `pairs`; a hook on Blizzard's code whose function uses what it is handed. A read that stays is
+  recorded in `allow` with a verdict (`layout`, `api`, `probe`, `review`, `grey`), the date and who
+  decided; `grey` only in the files named under `greyFiles`; an entry that matches nothing any more
+  fails the check. `--negative` plants a field read off `WorldFrame` for it. Workspace skill,
+  check command and README say how to set it up.
+- `check`: the check name column is one character wider, for `internal`.
+
 ## wow-addon-dev 0.5.47 - 2026-12-14 (Finess's copy)
 
 - `wow-forever-api`: how to keep a live list of the client's globals honest (who set each one, closed

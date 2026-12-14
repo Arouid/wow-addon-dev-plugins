@@ -1,6 +1,6 @@
 ---
 description: "Run the addon checks on the workspace: Lua 5.1 syntax (as the game parses it), .toc files (BOM, same Lua files in every .toc), file and function size, missing translations, Blizzard names that aren't in the UI source of the targeted client, operations on possibly secret values, writes into Blizzard's tables, an addon waiting for the end of a fight outside its helper (opt-in), and the headless tests in tests/. With --negative, proves the checks themselves by planting one break per check. With no argument, checks every addon marked active in addons.json."
-argument-hint: "[addon ...] [--only syntax,toc,size,locale,api,secret,taint,combat,cvar,tests] [--negative]"
+argument-hint: "[addon ...] [--only syntax,toc,size,locale,api,secret,taint,combat,cvar,internal,tests] [--negative]"
 allowed-tools: Bash(node:*)
 ---
 
@@ -49,6 +49,12 @@ Then:
    opted in: move the change to `PLAYER_LOGOUT` (it then applies at the next login or `/reload`)
    or into the addon's own helper, or add the file to `"cvar": { "allow": [...] }` with the user's
    go. `[SKIP] cvar ... not configured` is normal too.
+   An `internal` line names a place that reads Blizzard's own frames or tables (a field, a getter,
+   a key, a walk with `pairs`, a hook's arguments) in an addon that opted in: prefer a documented
+   API or an event's payload; if the read stays, the user decides, and only then does an entry go
+   under `"internal": { "allow": [...] }` with a verdict, the date and who decided. An
+   `[INTERNAL stale]` line is an entry that matches nothing any more: remove it. `[SKIP] internal
+   ... not configured` is normal too.
 6. After fixing, run the same command again and report the new verdict.
 
 With `--negative`, the report is about the checks, not the addons: `[CAUGHT]` lines are the

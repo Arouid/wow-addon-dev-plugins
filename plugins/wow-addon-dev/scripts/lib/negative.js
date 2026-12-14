@@ -11,6 +11,7 @@ const { tocFilesOf } = require('./toc');
 const { luaFiles, gateSettings } = require('./workspace');
 const { combatSettings, combatFiles, EVENT } = require('./combat');
 const { cvarSettings, cvarFiles } = require('./cvar');
+const { internalSettings } = require('./internal');
 
 const MARK = 'PlantedBreak7f3a';
 
@@ -110,6 +111,15 @@ const PLANTS = {
       if (!rel) return null;
       append(ctx, rel, `local ${MARK} = CreateFrame("Frame")\n${MARK}:RegisterEvent("${EVENT}")`);
       return `a frame of its own waiting for ${EVENT}, in ${rel}`;
+    },
+  ],
+  internal: [
+    (ctx, name) => {
+      const plan = internalSettings(gateSettings(ctx.ws, name, 'internal')).plan;
+      const rel = plan && firstLua(ctx, name, plan.exclude);
+      if (!rel) return null;
+      append(ctx, rel, `local ${MARK} = WorldFrame.${MARK.toLowerCase()}`);
+      return `a field read off Blizzard's WorldFrame, in ${rel}`;
     },
   ],
   cvar: [
