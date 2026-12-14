@@ -4,6 +4,15 @@ Each plugin's `version` in `plugins/<plugin>/.claude-plugin/plugin.json` goes up
 release: Claude Code files an installed plugin by its version, so an update that keeps the same
 number may never reach people who already installed it.
 
+## wow-addon-dev 0.5.47 - 2026-12-14 (Finess's copy)
+
+- `wow-forever-api`: how to keep a live list of the client's globals honest (who set each one, closed
+  namespaces, walking over several frames) and why the in-game copy of the API docs adds nothing to
+  the UI source export; `UnitAura`, `UnitBuff`, `UnitDebuff`, the bare `GetSpellCooldown` and spell
+  61304 are absent from Forever's Blizzard code (build 71346, read in the source, not seen in game).
+- `forever-techniques`: 23 of the 27 `C_Secrets` predicates take required arguments; a snapshot that
+  calls them empty keeps nothing worth having.
+
 ## wow-addon-dev 0.5.46 - 2026-12-13 (Finess's copy)
 
 - `scripts/api-study.js diff --from <build|commit|folder> --to <build|commit|folder>`: the generated

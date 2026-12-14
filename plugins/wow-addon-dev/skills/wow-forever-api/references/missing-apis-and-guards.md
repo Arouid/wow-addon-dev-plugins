@@ -83,6 +83,12 @@ only sees the files that existed the day it ran.
   `SetDesaturation`...). An `if Global then`, or a dispatch that tries the old API first, then runs
   another addon's code, and behaves differently from one player to the next. Always try **the
   modern form first**.
+- **`UnitAura`, `UnitBuff` and `UnitDebuff` live only in Blizzard's Classic deprecation files**
+  (`Blizzard_Deprecated/Classic/`), which that addon's `.toc` loads for the `classic` game type
+  alone; Forever runs as `camelot`, so expect `nil` unless another addon put them back (read in the
+  UI source of build 71346 on 2026-12-13, not yet seen in game). The bare `GetSpellCooldown` is in
+  no file of that build: use `C_Spell.GetSpellCooldown`, and `C_UnitAuras` for auras. Retail's
+  global-cooldown spell 61304 is in no file either.
 - **Addon message prefixes don't survive the session** (`IsAddonMessagePrefixRegistered` returns
   `false` at the next login): register them again on every login.
 - `AreOutgoingAddonChatMessagesRestricted() == true` does **not** mean "sending is blocked": a
