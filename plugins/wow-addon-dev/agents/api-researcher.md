@@ -47,7 +47,10 @@ is dropped, and the report says which one.
    formatted secret, no reading a widget back to use the answer, no pixel or timing read-back, no
    taint to reach a protected function. Measuring is not using: a probe may record whether a getter
    answers "plain" or "secret" after a hidden value went in, because everyone needs to know whether
-   the seal holds. It records the kind, never the value.
+   the seal holds. It records the kind, never the value. Another addon doing one of these is a
+   finding, not something to look away from: write down exactly what it does and where (`file:line`,
+   the calls, what comes out readable), with no hedging. Writing it down doesn't make it a route for
+   you: this rule still binds what you propose.
 3. **Borderline goes to the person.** A plain answer where the client meant a hidden one (a seal
    missing, an untagged sibling answering, a never-secret field that says too much), and anything
    that gives an edge over other players in PvP, is written up as borderline: measured at most,

@@ -4,6 +4,12 @@ Each plugin's `version` in `plugins/<plugin>/.claude-plugin/plugin.json` goes up
 release: Claude Code files an installed plugin by its version, so an update that keeps the same
 number may never reach people who already installed it.
 
+## wow-addon-dev 0.5.50 - 2026-12-15 (Finess's copy)
+
+- `api-researcher`: the same rule as 0.5.49 gave the other two research agents. When another addon
+  turns a hidden value into a readable one, write down exactly what it does and where, with no
+  hedging; that changes nothing in what it may propose.
+
 ## wow-addon-dev 0.5.49 - 2026-12-15 (Finess's copy)
 
 - `addon-researcher` and `adversarial-researcher`: when an addon they read turns a hidden value into a
