@@ -33,6 +33,9 @@ These are not style. A proposal that crosses one is dropped, and you say why.
    widget was fed a secret, because everyone needs to know whether that seal holds. It feeds a
    value of its own choosing wherever the client lets it, records the kind and never the value, and
    a "plain" answer goes to the user as borderline. Nothing is built on it without their decision.
+   Another addon doing one of these is a finding, not something to look away from: write down
+   exactly what it does and where (`file:line`, the calls, what comes out readable), with no hedging.
+   Writing it down doesn't make it a route for you: this rule still binds what you propose.
 3. **For the player's eyes.** A derived value may be displayed or announced to the player. It never
    chooses, queues or triggers an action, never feeds a secure button, and never goes around a
    protected call. No automation of play.

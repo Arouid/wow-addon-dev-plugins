@@ -125,6 +125,12 @@ Statuses follow `forever-techniques`: what another author says they saw in game 
 someone of this workspace sees it in game. A finding that contradicts a measured entry is a question
 to re-test, never a correction by itself.
 
+An addon that turns a hidden value into a readable one (a read-back of a widget it fed a secret, an
+error text, a timing, anything else) is a finding like any other: write down exactly what it does and
+where (its version, `file:line`, the calls in order, what comes out readable, when it works), as fact,
+with no hedging and without leaving it out. Its status says only whether it works in game. Writing it
+down proposes nothing: the workspace's `CLAUDE.md` decides what its own addons may do.
+
 ## Checking IDs against Blizzard's game data (optional)
 
 `node "<plugin>/scripts/gamedata.js"` asks Blizzard's Battle.net **web** API about spells and items:
