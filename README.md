@@ -26,8 +26,8 @@ until a project has a `.claude/dev-workflow.json` (see [Guardrails](#guardrails)
 In Claude Code:
 
 ```
-/plugin marketplace add Wafhi3n/wow-addon-workspace
-/plugin install wow-addon-dev@wow-addon-workspace
+/plugin marketplace add Arouid/wow-addon-dev-plugins
+/plugin install wow-addon-dev@finess-wow-addons
 ```
 
 Then start Claude Code in the folder that holds your addon folders and run:
@@ -55,7 +55,7 @@ Folders without a matching .toc, left out: Libs
 Files:
   addons.json            create, 2 addon(s), 2 flavor(s)
   CLAUDE.md              create, with the wow-addon-dev section
-  .claude/settings.json  create, add marketplace wow-addon-workspace and plugin wow-addon-dev@wow-addon-workspace
+  .claude/settings.json  create, add marketplace finess-wow-addons and plugin wow-addon-dev@finess-wow-addons
 ```
 
 `addons.json` lists your addons and the client each one targets. Edit it as you like, since init
@@ -308,7 +308,7 @@ Skills load when the subject comes up, and agents are helpers Claude can hand a 
 ## Guardrails
 
 ```
-/plugin install dev-workflow-core@wow-addon-workspace
+/plugin install dev-workflow-core@finess-wow-addons
 ```
 
 Then, in a project:

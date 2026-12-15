@@ -13,8 +13,8 @@ node "${CLAUDE_PLUGIN_ROOT}/scripts/link.js" $ARGUMENTS
 ```
 
 1. If an addon says **no game folder** for its client: ask the player where the game is, find its
-   `Interface/AddOns` for that client (WoW: Forever's beta: `<World of Warcraft>/_classic_beta_/`,
-   retail `_retail_`, Classic Era `_classic_era_`), then run with
+   `Interface/AddOns` for that client (WoW: Forever `<World of Warcraft>/_forever_/`, which was
+   `_classic_beta_` during the beta; retail `_retail_`, Classic Era `_classic_era_`), then run with
    `--set-path "<that folder>" --flavor <flavor>`. It's saved in `addons.json`
    (`flavors.<flavor>.addonsPath`) for every later link.
 2. Relay the plan in one line per addon: already linked, will link, or left alone (a real folder or

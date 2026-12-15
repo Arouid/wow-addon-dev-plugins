@@ -56,12 +56,22 @@ From the workspace folder (the one with `addons.json`). `S` below is
       idea against the source, sorts them, writes the probes, marks the ledger and finishes the
       report.
 
-3. Give the person: the report's path and summary; the candidates (display only, declared, ready to
-   build guarded); each borderline item as a decision of theirs, one by one, never as a
-   recommendation to build; the probes to run in game, in order, with what each answer changes; the
-   proposed skill edits counted by file. Offer to apply the edits on a branch of the plugin
-   repository or to put the probes into the workspace's probe addon; don't do either unasked.
-   Nothing is **measured** until the person has run the probe in game.
+3. Give the person:
+   - the report's path and summary;
+   - the candidates (display only, declared, ready to build guarded);
+   - leak, boundary and PvP items as the workspace's `CLAUDE.md` says: where it allows display
+     features built on runtime leak or boundary findings, or in PvP, inside its hard limits, they
+     are candidates like the others, each with a kind check on every read, a fallback for when a
+     later build hides the value again, and a bug report note; an exception it approves by name is
+     used as named;
+   - each borderline item `CLAUDE.md` leaves open (every leak, boundary and PvP item, where it says
+     nothing about them) as a decision of theirs, one by one, never as a recommendation to build;
+   - the probes to run in game, in order, with what each answer changes;
+   - the proposed skill edits counted by file.
+
+   Offer to apply the edits on a branch of the plugin repository or to put the probes into the
+   workspace's probe addon; don't do either unasked. Nothing is **measured** until the person has
+   run the probe in game.
 
 4. The run leaves `docs/research/apis.tsv`, `docs/research/knowledge.md`,
    `docs/research/workaround-log.md` and the report changed in the workspace: say so, so they get

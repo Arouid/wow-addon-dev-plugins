@@ -1,5 +1,5 @@
 ---
-description: "Study the client's API and its top addons' code, and propose skill updates: refreshes Blizzard's UI source, updates the ledger of addon repositories (GitHub + CurseForge), reads the best unread or updated ones whose license allows it, and writes a dated report with proposed edits to wow-forever-api and forever-techniques. Builds on docs/research/knowledge.md. --status shows the ledger only."
+description: "Study the client's API and its top addons' code, and propose skill updates: refreshes Blizzard's UI source, updates the ledger of addon repositories (GitHub + CurseForge), reads the best unread or updated ones (licenses and AI-use notices handled as the workspace's CLAUDE.md says, with the license recorded for credit), and writes a dated report with proposed edits to wow-forever-api and forever-techniques, always in our own words with no copied code or text. Builds on docs/research/knowledge.md. --status shows the ledger only."
 argument-hint: "[--top <n>] [--repo <owner/name> ...] [--discover] [--status] [subject to focus on]"
 ---
 
@@ -25,9 +25,11 @@ From the workspace folder (the one with `addons.json`).
    game.
 
 4. If the report lists **gaps for the adversarial researcher** (places that end on "can't, the value
-   is secret"), start the `adversarial-researcher` agent on them without asking, with the report's
-   path, and add what it finds to your answer. Its ideas are logged in
-   `docs/research/workaround-log.md` with a status; none counts as true before a probe measured it.
+   is secret"), list them in your answer. A research run doesn't escalate on its own: start the
+   `adversarial-researcher` agent on a gap only when the person asks for it, or when the gap blocks
+   a feature someone is building or is about to cut. Then give it the report's path and add what it
+   finds to your answer. Its ideas are logged in `docs/research/workaround-log.md` with a status;
+   none counts as true before a probe measured it.
 
 5. The run leaves the ledger (`docs/research/repos.tsv`), the knowledge file and the report changed
    in the workspace: say so, so they get committed with the workspace.
