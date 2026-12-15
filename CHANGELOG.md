@@ -4,6 +4,11 @@ Each plugin's `version` in `plugins/<plugin>/.claude-plugin/plugin.json` goes up
 release: Claude Code files an installed plugin by its version, so an update that keeps the same
 number may never reach people who already installed it.
 
+## wow-addon-dev 0.5.51 - 2026-12-15
+
+- `api-gotcha-reviewer` runs on `opus` (was `sonnet`). It is the last check before a PR and covers
+  secret values and taint; it runs about once per PR, so the stronger model costs little.
+
 ## wow-addon-dev 0.5.50 - 2026-12-15 (Finess's copy)
 
 Five agents rewritten by Finess, same jobs:
