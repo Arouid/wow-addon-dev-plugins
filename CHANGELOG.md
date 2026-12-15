@@ -4,6 +4,13 @@ Each plugin's `version` in `plugins/<plugin>/.claude-plugin/plugin.json` goes up
 release: Claude Code files an installed plugin by its version, so an update that keeps the same
 number may never reach people who already installed it.
 
+## wow-addon-dev 0.5.49 - 2026-12-15 (Finess's copy)
+
+- `addon-researcher` and `adversarial-researcher`: when an addon they read turns a hidden value into a
+  readable one, they write down exactly what it does and where (`file:line`, the calls, what comes out
+  readable), with no hedging and nothing left out. Writing it down changes nothing in what they may
+  propose: the workspace's own rules still decide that.
+
 ## wow-addon-dev 0.5.48 - 2026-12-14 (Finess's copy)
 
 - `check`: a new opt-in check, `internal`. In an addon that turned it on (`"internal": { "allow":
