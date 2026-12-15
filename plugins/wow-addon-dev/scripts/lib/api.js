@@ -9,9 +9,10 @@ const fs = require('fs');
 const path = require('path');
 const { lex, usesOf } = require('./luascan');
 const { luaFiles } = require('./workspace');
+const { flavorEntries, provenance } = require('./data');
 
 const FLAVOR_BRANCH = { retail: 'live', forever: 'forever', classic_era: 'classic_era' };
-const INDEX_FORMAT = 5;
+const INDEX_FORMAT = 6;
 const LIVE = 1; // seen in code the client loads
 const SHIM = 2; // seen in a Blizzard_Deprecated* addon
 const OTHER = 4; // seen in a folder kept for another client
@@ -31,12 +32,13 @@ const LUA_BASE = new Set(['assert', 'collectgarbage', 'dofile', 'error', 'gcinfo
 
 // Engine names seen in game that the UI source never mentions: data/measured-globals.json.
 function measuredNames(flavor) {
-  try {
-    const all = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'data', 'measured-globals.json'), 'utf8'));
-    return new Set(Object.keys(all[flavor] || {}));
-  } catch {
-    return new Set();
-  }
+  return new Set(flavorEntries('measured-globals.json', flavor).map(([name]) => name));
+}
+
+// What an addon of that client must never register or call: data/banned-apis.json, as a Map
+// name -> { kind: 'event' | 'api', build, date, evidence, reason }.
+function bannedApis(flavor) {
+  return new Map(flavorEntries('banned-apis.json', flavor).filter(([, e]) => e.kind === 'event' || e.kind === 'api'));
 }
 
 function sourceDir(root, flavor) {
@@ -160,17 +162,20 @@ function indexLua(index, src, bit, isDocs) {
       // { Name = "X", Type = "Function" | "Enumeration" | "Constants" ... }
       const type = toks[k + 2] && toks[k + 2].v === 'Type' && toks[k + 4] && toks[k + 4].t === 'str' ? toks[k + 4].v : null;
       if (key === 'Namespace') namespace = tok.v;
-      else if (key === 'LiteralName') mark(index.events, tok.v, bit);
-      else if (key === 'Name' && type === 'Function') {
+      else if (key === 'LiteralName') {
+        mark(index.events, tok.v, bit);
+        if (bit & LIVE && entryFlags(toks, k + 1).includes('HasRestrictions')) index.restricted[tok.v] = 'HasRestrictions';
+      } else if (key === 'Name' && type === 'Function') {
         const secret = secretTag(toks, k + 5);
-        docFunctions.push({ name: tok.v, secret, returns: secret ? returnTypes(toks, k + 5) : null });
+        docFunctions.push({ name: tok.v, secret, returns: secret ? returnTypes(toks, k + 5) : null, anyTag: secretTag(toks, k + 5, ANY_SECRET_TAG) });
       }
       else if (key === 'Name' && type === 'Enumeration') mark(index.pairs, `Enum.${tok.v}`, bit);
       else if (key === 'Name' && type === 'Constants') mark(index.pairs, `Constants.${tok.v}`, bit);
     }
   }
-  for (const { name, secret, returns } of docFunctions) {
+  for (const { name, secret, returns, anyTag } of docFunctions) {
     mark(index.members, name, bit);
+    if (anyTag) index.secretTags[namespace ? `${namespace}.${name}` : name] = anyTag;
     if (namespace) mark(index.pairs, `${namespace}.${name}`, bit);
     else mark(index.globals, name, bit);
     if (!namespace) mark(index.defs, name, bit);
@@ -183,11 +188,25 @@ function indexLua(index, src, bit, isDocs) {
 
 // The tag of a documented function saying its returns can be secret values: SecretReturns (always
 // possible) or a SecretWhen... condition. Read from the entry's own lines, before its arguments.
-function secretTag(toks, k) {
+// ANY_SECRET_TAG adds the SecretIn... conditions: only data/measured-secrets.json's prune note
+// reads those, so the secret check itself doesn't change with them.
+const SECRET_TAG = /^Secret(Returns|When\w+)$/;
+const ANY_SECRET_TAG = /^Secret(Returns|When\w+|In\w+)$/;
+function secretTag(toks, k, re = SECRET_TAG) {
   for (; toks[k] && !['Arguments', 'Returns', 'Name'].includes(toks[k].v); k++) {
-    if (toks[k].t === 'name' && /^Secret(Returns|When\w+)$/.test(toks[k].v) && toks[k + 2] && toks[k + 2].v === 'true') return toks[k].v;
+    if (toks[k].t === 'name' && re.test(toks[k].v) && toks[k + 2] && toks[k + 2].v === 'true') return toks[k].v;
   }
   return null;
+}
+
+// The `Flag = true` lines of a doc entry from token k to the end of its own lines (the next "{"
+// or "}"): an event's HasRestrictions comes after its LiteralName.
+function entryFlags(toks, k) {
+  const out = [];
+  for (; toks[k] && !(toks[k].t === 'op' && (toks[k].v === '{' || toks[k].v === '}')); k++) {
+    if (toks[k].t === 'name' && toks[k + 1] && toks[k + 1].v === '=' && toks[k + 2] && toks[k + 2].t === 'kw' && toks[k + 2].v === 'true') out.push(toks[k].v);
+  }
+  return out;
 }
 
 // The declared type of each return of the function entry that token k is inside ("number",
@@ -222,7 +241,7 @@ function indexXml(index, src, bit) {
 
 function buildIndex(dir, flavor, resources) {
   const { build, key } = sourceKey(dir);
-  const index = { key: `${key}|${resources ? gitHead(resources) : ''}`, build, flavor, engineLists: false, globals: {}, members: {}, pairs: {}, events: {}, templates: {}, defs: {}, secret: {}, secretTypes: {} };
+  const index = { key: `${key}|${resources ? gitHead(resources) : ''}`, build, flavor, engineLists: false, globals: {}, members: {}, pairs: {}, events: {}, templates: {}, defs: {}, secret: {}, secretTypes: {}, secretTags: {}, restricted: {} };
   const addons = path.join(dir, 'Interface', 'AddOns');
   for (const file of walk(fs.existsSync(addons) ? addons : dir)) {
     const rel = path.relative(addons, file).split(path.sep).join('/');
@@ -310,6 +329,8 @@ const SHOWN = { global: (n) => `${n}()`, method: (n) => `:${n}()`, pair: (n) => 
 function findProblems(index, declares, cfg) {
   const known = new Set(Array.isArray(cfg.known) ? cfg.known : []);
   for (const name of measuredNames(index.flavor)) known.add(name);
+  // a banned name gets its own line from findForbidden, not a second one here
+  for (const name of bannedApis(index.flavor).keys()) known.add(name);
   const exclude = ['libs'].concat(Array.isArray(cfg.exclude) ? cfg.exclude.map((s) => String(s).toLowerCase()) : []);
   const found = new Map();
   for (const [rel, file] of Object.entries(declares.sources)) {
@@ -343,6 +364,42 @@ function findProblems(index, declares, cfg) {
   return [...found.values()];
 }
 
+// Uses an addon of that client must never make, in every file the check reads: an event that
+// data/banned-apis.json bans or the docs tag HasRestrictions (registered by any Register...Event
+// call), a function banned-apis.json bans (called or referenced). A name the addon lists under
+// "api": { "known": [...] } is its own choice and passes. `index` may be null (no UI source):
+// banned-apis.json is still read. Returns [{ name, kind, why, where, count }].
+function findForbidden(declares, flavor, index, cfg, banned = bannedApis(flavor)) {
+  const known = new Set(Array.isArray(cfg.known) ? cfg.known : []);
+  const exclude = ['libs'].concat(Array.isArray(cfg.exclude) ? cfg.exclude.map((s) => String(s).toLowerCase()) : []);
+  const restricted = (index && index.restricted) || {};
+  const found = new Map();
+  const add = (name, kind, why, rel, line) => {
+    const id = `${kind}|${name}`;
+    const seen = found.get(id);
+    if (seen) seen.count++;
+    else found.set(id, { name, kind, why, where: `${rel}:${line}`, count: 1 });
+  };
+  const bannedWhy = (e) => `banned by banned-apis.json (${provenance(e)}): ${e.reason || 'no reason given'}`;
+  for (const [rel, file] of Object.entries(declares.sources)) {
+    if (rel.toLowerCase().split('/').slice(1, -1).some((p) => exclude.includes(p))) continue;
+    for (const reg of file.registers || []) {
+      if (known.has(reg.name)) continue;
+      const e = banned.get(reg.name);
+      if (e && e.kind === 'event') add(reg.name, 'event', bannedWhy(e), rel, reg.line);
+      else if (restricted[reg.name]) add(reg.name, 'event', `registered, but the generated docs tag it ${restricted[reg.name]}: an addon can't register it`, rel, reg.line);
+    }
+    for (const use of file.uses) {
+      if (use.kind !== 'global' && use.kind !== 'pair') continue;
+      const e = banned.get(use.name);
+      if (e && e.kind === 'api' && !known.has(use.name)) add(use.name, use.kind, bannedWhy(e), rel, use.line);
+    }
+  }
+  return [...found.values()];
+}
+
+const KEEP_HOW = 'To keep one on purpose, list it under "api": { "known": [...] } for this addon in addons.json.';
+
 function apiGate(ctx, name) {
   const done = (status, summary, lines = []) => ({ gate: 'api', status, summary, lines });
   const entry = ctx.ws.addons[name];
@@ -353,11 +410,15 @@ function apiGate(ctx, name) {
   const declares = addonDeclares(ctx.root, path.join(ctx.root, name));
   const lines = [];
   const asks = [];
+  const forbidden = [];
   let lacksLists = null;
   const checked = [];
   const missing = [];
   for (const flavor of flavors) {
     const index = loadIndex(sourceRoot, flavor);
+    for (const p of findForbidden(declares, flavor, index, cfg)) {
+      forbidden.push(`[API ${flavor}] ${p.where} ${SHOWN[p.kind](p.name)}: ${p.why}${p.count > 1 ? ` (+${p.count - 1} more)` : ''}`);
+    }
     if (!index) { missing.push(flavor); continue; }
     const sameBuild = index.engineLists && index.listsBuild === index.build;
     checked.push(`${flavor} ${index.build}${index.engineLists ? ` + client lists${sameBuild ? '' : ` of ${index.listsBuild || 'an unknown build'}`}` : ''}`);
@@ -371,22 +432,27 @@ function apiGate(ctx, name) {
       else lines.push(`[API ${flavor}] ${p.where} ${SHOWN[p.kind](p.name)}: ${p.why}${more}`);
     }
   }
+  const banned = forbidden.length ? `${forbidden.length} banned or restricted use(s)` : '';
+  if (forbidden.length) forbidden.push(KEEP_HOW);
   if (checked.length === 0) {
     const f = missing[0];
     const dir = f && sourceDir(sourceRoot, f);
-    return done('skip', dir
+    const skipText = dir
       ? `no UI source for ${f}: git clone --depth 1 --branch ${FLAVOR_BRANCH[f]} https://github.com/Gethe/wow-ui-source.git "${dir}"`
-      : `no UI source branch known for ${f || 'this addon (no "flavor" in addons.json)'}`);
+      : `no UI source branch known for ${f || 'this addon (no "flavor" in addons.json)'}`;
+    // banned-apis.json needs no clone: its finds fail the check even then
+    return banned ? done('fail', `${banned}; names not checked, ${skipText}`, forbidden) : done('skip', skipText);
   }
   const HOW = '/dump the name in game. If it prints a function, list it under "api": { "known": [...] } for this addon in addons.json; if it prints nil, it is a typo or another client\'s API.';
   const toConfirm = asks.length;
   if (asks.length) asks.push(`To confirm: ${HOW}`);
   if (asks.length && lacksLists) asks.push(`Or settle it for good with the client's own list of globals: git clone --depth 1 --branch ${path.basename(lacksLists).replace('BlizzardInterfaceResources-', '')} https://github.com/Ketho/BlizzardInterfaceResources.git "${lacksLists}"`);
   const confirm = toConfirm ? `; ${toConfirm} global(s) to confirm in game` : '';
-  if (lines.length === 0) return done('ok', `every Blizzard name checked is in the UI source (${checked.join(', ')})${confirm}`, asks);
+  if (lines.length === 0 && !banned) return done('ok', `every Blizzard name checked is in the UI source (${checked.join(', ')})${confirm}`, asks);
   const count = lines.length;
-  if (!asks.length) lines.push(`Not found is not proof it is gone: ${HOW}`);
-  return done('fail', `${count} name(s) not found in the UI source (${checked.join(', ')})${confirm}`, lines.concat(asks));
+  if (count && !asks.length) lines.push(`Not found is not proof it is gone: ${HOW}`);
+  const notFound = count ? `${count} name(s) not found in the UI source` : 'every Blizzard name checked is in the UI source';
+  return done('fail', `${banned ? `${banned}; ` : ''}${notFound} (${checked.join(', ')})${confirm}`, forbidden.concat(lines, asks));
 }
 
-module.exports = { apiGate, sourceDir, resourcesDir, buildIndex, loadIndex, findProblems, addonDeclares, bitOf, FLAVOR_BRANCH, LIVE, SHIM, OTHER };
+module.exports = { apiGate, sourceDir, resourcesDir, buildIndex, loadIndex, findProblems, findForbidden, bannedApis, addonDeclares, bitOf, FLAVOR_BRANCH, LIVE, SHIM, OTHER };

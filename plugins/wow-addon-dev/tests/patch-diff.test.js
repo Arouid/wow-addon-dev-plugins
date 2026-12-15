@@ -5,7 +5,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { spawnSync } = require('child_process');
-const { main, pickBranch, productWarning } = require('../scripts/patch-diff');
+const { main, parseArgs, pickBranch, productWarning } = require('../scripts/patch-diff');
 const { findLua, makeScratch, runLua } = require('../scripts/lib/lua');
 
 const LUA = (() => {
@@ -18,6 +18,7 @@ const LUA = (() => {
 const HAS_GIT = !spawnSync('git', ['--version']).error;
 const needsLua = LUA ? {} : { skip: 'no Lua 5.1 found: set WOW_ELUNE_DIR to an unzipped Elune to run this' };
 const needsBoth = LUA && HAS_GIT ? {} : { skip: 'needs a Lua 5.1 and git' };
+const needsGit = HAS_GIT ? {} : { skip: 'needs git' };
 const GIT_ENV = { GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@example.com', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@example.com' };
 
 function write(root, rel, text) {
@@ -168,4 +169,65 @@ test('--next: the product check knows a test realm from another product', () => 
   assert.match(productWarning('wowf', 'wow_classic_beta', 'forever', 'forever_ptr'), /not a test realm of forever's live product "wowf"/);
   assert.match(productWarning('wowf', 'wowf', 'forever', 'forever_ptr'), /mirrors the live product itself/);
   assert.equal(productWarning(null, 'wowt', 'live', 'ptr'), null, 'unknown product: no guess');
+});
+
+test('--watch-branch: takes a branch name, and goes with neither --mark, --next, --from nor --to', () => {
+  assert.equal(parseArgs(['--watch-branch', 'ptr2']).watch, 'ptr2');
+  for (const more of [['--mark'], ['--next'], ['--from', 'a'], ['--to', 'b']]) {
+    assert.throws(() => parseArgs(['--watch-branch', 'ptr2', ...more]), /--watch-branch goes with neither --mark, --next, --from nor --to/);
+  }
+  assert.throws(() => parseArgs(['--watch-branch', '+refs/heads/x:y']), /needs a branch name like ptr or ptr2/);
+  assert.throws(() => parseArgs(['--watch-branch']), /--watch-branch needs a value/);
+});
+
+// Generated docs as Blizzard writes them, one Unit system with the given function entries.
+const unitDocs = (fns) => `local Unit =\n{\n\tName = "Unit",\n\tType = "System",\n\tFunctions =\n\t{\n${fns.map((f) => `\t\t${f},`).join('\n')}\n\t},\n\tEvents = {},\n\tTables = {},\n};\n`;
+const DOCS = 'Interface/AddOns/Blizzard_APIDocumentationGenerated/UnitDocumentation.lua';
+
+test('--watch-branch: the docs of another branch against live, your names first, then tags, then tags live has nowhere; nothing moves', needsGit, () => {
+  const origin = fs.mkdtempSync(path.join(os.tmpdir(), 'wad-gethe-'));
+  git(origin, 'init', '-q', '-b', 'forever');
+  write(origin, 'version.txt', '1.60.1.1\n');
+  write(origin, DOCS, unitDocs([
+    '{ Name = "UnitHealth", Type = "Function", SecretReturns = true, Returns = { { Name = "health", Type = "number", Nilable = false } } }',
+    '{ Name = "UnitOld", Type = "Function" }',
+    '{ Name = "UnitQuiet", Type = "Function", SecretReturns = true }',
+  ]));
+  git(origin, 'add', '-A');
+  git(origin, 'commit', '-q', '-m', 'forever build');
+  git(origin, 'checkout', '-q', '-b', 'ptr2');
+  write(origin, 'version.txt', '12.2.0.5\n');
+  write(origin, DOCS, unitDocs([
+    '{ Name = "UnitHealth", Type = "Function", SecretReturns = true, SecretReturnTags = "Quantity", Returns = { { Name = "health", Type = "number", Nilable = false } } }',
+    '{ Name = "UnitQuiet", Type = "Function", SecretReturns = true, HasRestrictions = true }',
+    '{ Name = "UnitNew", Type = "Function" }',
+  ]));
+  git(origin, 'commit', '-q', '-am', 'ptr2 build');
+  git(origin, 'checkout', '-q', 'forever');
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'wad-pdws-'));
+  write(root, 'addons.json', JSON.stringify({ addons: { Hello: { kind: 'addon', flavor: 'forever', active: true } } }));
+  write(root, 'Hello/Hello.lua', 'local hp = UnitHealth("player")\nUnitOld()\n');
+  const clone = path.join(root, 'Documentation', 'wow-ui-source-forever');
+  git(root, 'clone', '-q', '--branch', 'forever', origin, clone);
+  const head = git(clone, 'rev-parse', 'HEAD');
+
+  const r = run(['--root', root, '--watch-branch', 'ptr2']);
+  assert.equal(r.code, 0, r.out);
+  assert.match(r.out, /Watching ptr2 from forever: forever is 1\.60\.1\.1, ptr2 is 12\.2\.0\.5\. Generated API docs only: 3 entries against 3; 2 documented on both changed, 1 only on forever, 1 only on ptr2\./);
+  assert.match(r.out, /\[1\] USED BY YOUR ADDONS, DIFFERENT ON PTR2 \(2, 1 files searched\)\n  \[TAGS\] function UnitHealth: \+SecretReturnTags=Quantity  \[1 line\]\n      Hello\/Hello\.lua:1/);
+  assert.match(r.out, /  function UnitOld: not documented on ptr2  \[1 line\]/);
+  assert.match(r.out, /\[2\] SECRECY AND ARGUMENT TAGS CHANGED ON NAMES BOTH DOCUMENT \(2\)\n  \* function UnitHealth: \+SecretReturnTags=Quantity\n  function UnitQuiet: \+HasRestrictions/);
+  assert.match(r.out, /\[3\] TAGS PTR2 USES THAT FOREVER HAS NOWHERE \(2\)/);
+  assert.match(r.out, /  SecretReturnTags=Quantity: 1 entry \(UnitHealth\); yours: UnitHealth/);
+  assert.match(r.out, /  HasRestrictions: 1 entry \(UnitQuiet\)\n/);
+  assert.match(r.out, /Nothing was marked as read/);
+  assert.equal(git(clone, 'rev-parse', 'HEAD'), head, 'the clone itself is not moved');
+  assert.equal(git(clone, 'tag'), '', 'nothing is marked as read');
+
+  const same = run(['--root', root, '--watch-branch', 'forever']);
+  assert.equal(same.code, 1);
+  assert.match(same.out, /is the branch the clone follows/);
+  const none = run(['--root', root, '--watch-branch', 'nope']);
+  assert.equal(none.code, 1);
+  assert.match(none.out, /Couldn't fetch origin\/nope/);
 });

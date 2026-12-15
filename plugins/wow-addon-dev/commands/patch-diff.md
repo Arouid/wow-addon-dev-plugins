@@ -1,6 +1,6 @@
 ---
-description: "After a game patch: what changed in Blizzard's UI code for the client your addons target, and where your addons use it. Compares the last build you reviewed with the latest one Gethe published, puts what touches your code first (globals set, functions removed or changed, documented API changes), then what to read. --mark records the build as reviewed once read."
-argument-hint: "[--branch live|forever|classic_era|...] [--mark] [--next] [--from <rev> --to <rev>]"
+description: "After a game patch: what changed in Blizzard's UI code for the client your addons target, and where your addons use it. Compares the last build you reviewed with the latest one Gethe published, puts what touches your code first (globals set, functions removed or changed, documented API changes), then what to read. --mark records the build as reviewed once read. --watch-branch <other> compares the live branch's API docs with any other branch (ptr, ptr2...) to see secrecy and argument tags coming upstream."
+argument-hint: "[--branch live|forever|classic_era|...] [--mark] [--next] [--watch-branch ptr|ptr2|...] [--from <rev> --to <rev>]"
 allowed-tools: Bash(node:*)
 ---
 
@@ -47,5 +47,18 @@ node "${CLAUDE_PLUGIN_ROOT}/scripts/patch-diff.js" $ARGUMENTS
    Forever's old beta product (`wow_classic_beta`) on 2026-12-03; for Forever, watch `forever`
    itself instead.
 
-6. Don't run `--mark` on your own. Once the user has gone through the report, offer it: it moves the
+6. `--watch-branch <other>` (`ptr`, `ptr2`, `live`, `beta`...) compares the live branch with any
+   other branch Gethe mirrors, from the generated API docs only: two clients' UI code differs
+   everywhere, so the code report would be noise. It marks nothing and goes with neither `--mark`,
+   `--next`, `--from` nor `--to`. Lead with **[1] USED BY YOUR ADDONS**: each documented name your
+   code uses that the other branch changed (`[TAGS]` when a secrecy or argument tag moved) or
+   doesn't document, with the lines. Then **[2]**, the secrecy and argument-tag changes on names
+   both branches document (`*` marks yours), and **[3]**, the tag names and values the other
+   branch uses that yours has nowhere yet: that is where an upstream tightening shows first (for
+   Forever against Retail's `ptr2`: `SecretReturnTags=Quantity`, `AllowedWhenTaintedIfTagged`,
+   new `HasRestrictions` on Cooldown Manager calls). Say what each one could mean for the addons
+   if it reaches their client, as a reason to check, never as a measurement: the other branch is
+   another client, and the live one may never take the change.
+
+7. Don't run `--mark` on your own. Once the user has gone through the report, offer it: it moves the
    clone forward and records this build as reviewed, so the next run starts from here.

@@ -80,8 +80,8 @@ accepts `//`, `goto` and bitwise operators, which the game rejects.
 | `toc` | a `.toc` saved with a UTF-8 BOM; a listed file that isn't in the folder; two `.toc` files that don't list the same `.lua` files | `"tocParity": false` when the difference is on purpose |
 | `size` | a file over 500 lines or a function over 60 | `"size": { "maxFile": 500, "maxFunc": 60, "exclude": ["Data"] }`; `Libs`, `Locale`, `Locales` are always left out |
 | `locale` | a key the code uses through `L["..."]` that an overlay lacks, a `%s`/`%d` mismatch, overlays that don't hold the same keys | the `locale` block below; without it the addon is skipped, not passed |
-| `api` | a Blizzard name the code calls (global function, `:Method()`, `C_X.Func`, `Enum.X`, a literal event in `RegisterEvent`, a literal template in `CreateFrame`) that the UI source clone of the addon's client (`Documentation/wow-ui-source-<branch>`) doesn't have in code that client loads: not found at all, only in a `Blizzard_Deprecated*` shim, or only in another client's folders. Skipped, with the clone command, when the clone isn't there | `"api": { "known": ["Name", "C_X.Func", "EVENT_NAME"], "exclude": ["Data"] }` or `"api": "skip"`; `Libs` is always left out |
-| `secret` | a use a secret can't take on the result of a function whose entry in the generated docs carries `SecretReturns` or a `SecretWhen...` tag, of `secretwrap()`, or of a helper the workspace declares under `sources` (below): arithmetic, a comparison or `..` (a comparison with `nil` passes); a truth test on a boolean; a length, a string method or `tonumber` on a string; a table key; a field of a returned table in an operation. Followed directly, through the names it was assigned to (`local a, b = Fn()`, `a = Fn()`), through a local alias (`local UnitHealth = UnitHealth`), `pcall`/`xpcall` and the `guards` (below), and `select(n, Fn())`. A name the file passes to `issecretvalue()` (or `canaccessvalue`, `scrubsecretvalues`..., a local set to one of them, or a name under `tests`) is left alone in that function; a function of the file that passes its first parameter to one counts where its answer is tested (`if`, `not`, `and`...). Needs the UI source clone | `"secret": { "known": ["UnitGUID"], "exclude": ["Data"], "sources": [...], "tests": [...], "guards": [...] }` or `"secret": "skip"` |
+| `api` | a Blizzard name the code calls (global function, `:Method()`, `C_X.Func`, `Enum.X`, a literal event in `RegisterEvent`, a literal template in `CreateFrame`) that the UI source clone of the addon's client (`Documentation/wow-ui-source-<branch>`) doesn't have in code that client loads: not found at all, only in a `Blizzard_Deprecated*` shim, or only in another client's folders. Also, for the addon's flavor: an event registered (by any `Register...Event` call, wrappers and event tables included) that the generated docs tag `HasRestrictions` or that `scripts/data/banned-apis.json` bans, and a function that file bans (called or referenced). Skipped, with the clone command, when the clone isn't there, except a banned use, which fails anyway | `"api": { "known": ["Name", "C_X.Func", "EVENT_NAME"], "exclude": ["Data"] }` or `"api": "skip"`; `Libs` is always left out |
+| `secret` | a use a secret can't take on the result of a function whose entry in the generated docs carries `SecretReturns` or a `SecretWhen...` tag, of a method or function `scripts/data/measured-secrets.json` lists for the addon's flavor (`obj:IsZero()`, whatever `obj` is), of `secretwrap()`, or of a helper the workspace declares under `sources` (below): arithmetic, a comparison or `..` (a comparison with `nil` passes); a truth test on a boolean; a length, a string method or `tonumber` on a string; a table key; a field of a returned table in an operation. Followed directly, through the names it was assigned to (`local a, b = Fn()`, `a = Fn()`), through a local alias (`local UnitHealth = UnitHealth`), `pcall`/`xpcall` and the `guards` (below), and `select(n, Fn())`. A name the file passes to `issecretvalue()` (or `canaccessvalue`, `scrubsecretvalues`..., a local set to one of them, or a name under `tests`) is left alone in that function; a function of the file that passes its first parameter to one counts where its answer is tested (`if`, `not`, `and`...). Also a call that hands `nil` (a literal, or no argument at all) where `measured-secrets.json` says the client throws (`SetAlphaFromBoolean(nil)`). Needs the UI source clone | `"secret": { "known": ["UnitGUID"], "exclude": ["Data"], "sources": [...], "tests": [...], "guards": [...] }` or `"secret": "skip"` |
 | `taint` | an assignment to a Blizzard global, to a field of a Blizzard table or named frame, or a `function Blizzard:Name()` definition (names Blizzard defines at top level or in XML). `SlashCmdList`, `StaticPopupDialogs`, `UISpecialFrames` and `_G` are meant to be written. Needs the UI source clone | `"taint": { "known": ["UIPanelWindows"] }` or `"taint": "skip"` |
 | `combat` | opt-in: in an addon that names the one helper it waits for the end of a fight through, a registration of `PLAYER_REGEN_ENABLED` (or of `ADDON_RESTRICTION_STATE_CHANGED`, whose state 0 comes just before it) anywhere else: `RegisterEvent`, `RegisterUnitEvent`, any call named `...Register...` (not `Unregister`, `Deregister`, `IsEventRegistered` or `RegisterMessage`), a name under `registers`, or `EventUtil.ContinueAfterAllEvents`, with the event as a literal argument, in a table handed to the call, handed to `pcall`, or in a list looped into the call (written in the loop or kept in a name the loop walks). Skipped, not passed, until configured | `"combat": { "helper": "MyLib.AfterCombat", "allow": ["MyLib/Queue.lua"], "registers": ["MyLib.Listen"] }` or `"combat": "skip"` |
 | `cvar` | opt-in: in an addon that turned it on, a game option changed while the game runs: a call of `SetCVar` or `SetCVarBitfield` (the global or `C_CVar`'s), direct, handed as the first argument of a call (`pcall`, `xpcall`, a guard of the addon's own), or through a local alias (`local set = C_CVar.SetCVar`, `local CV = C_CVar`). A call inside an `if` that compares the event with `"PLAYER_LOGOUT"` or `"ADDON_LOADED"`, in a function named after one of them, or in a function handed to a call that names one is left alone. Skipped, not passed, until configured | `"cvar": { "allow": ["MyLib/Options.lua"], "helper": "MyLib.SetLater" }` (`"allow": []` is enough to turn it on) or `"cvar": "skip"` |
@@ -95,7 +95,18 @@ can't know names the engine defines when no Lua file and no generated doc mentio
 global function the source never mentions is listed as `[API?]`, a question that doesn't fail the
 check (`"api": { "strict": true }` makes it fail); the other findings (a method, a `C_` function,
 an event, a template, a shim, another client's API) do fail. Names already seen in game are kept,
-with build and date, in the plugin's `scripts/data/measured-globals.json` and count as present. For
+with build and date, in the plugin's `scripts/data/measured-globals.json` and count as present.
+Two more files sit next to it, in the same layout (a `_comment`, then one block per flavor, each
+entry with its build, date, evidence tag and reason): `banned-apis.json`, events an addon must never
+register and functions it must never call (the `api` check fails on any use, with the reason;
+events the docs tag `HasRestrictions` need no entry, the check reads the tag), and
+`measured-secrets.json`, what the `secret` check needs that the docs don't say: methods and
+functions measured secret (`"kind": "method"`, `"returnType": "boolean"`) and arguments that throw
+on nil (`"kind": "nonNilArg"`, `"argIndex": 1`). A new fact on a new build is a line in one of
+these files, never a change to the checks' code, and `--negative` plants a break for every entry.
+When a later build's docs tag a method or function `measured-secrets.json` lists (`SecretReturns`,
+`SecretWhen...`, `SecretIn...`), the `secret` check prints a `[NOTE]` that fails nothing: that
+entry can go. A deliberate banned use (a probe that checks the refusal) goes under `api.known`. For
 engine names in bulk, clone the lists the client itself dumped (Ketho's BlizzardInterfaceResources,
 the branch of the same name) into `Documentation/BlizzardInterfaceResources-<branch>`: the check
 then reads its global functions, events, frames, templates and widget methods too, and says so
@@ -109,7 +120,9 @@ The `secret` check follows a name in file order, from the call that set it to th
 that declares or assigns the same name again (a new `local`, a loop variable, a parameter, `a =`),
 never across files. Its return types come from the generated docs: a truth test is asked of a
 boolean only (a secret number passes one in game, a secret boolean raises), a length or a string
-method of a string, a field of a table; a declared source or `secretwrap()` has no declared type
+method of a string, a field of a table. A value right after `and` or `or` is handed on, not tested
+(`local up = ok and Fn()` gives `Fn()`'s result back as it is), unless what follows tests the whole
+(`if ok and Fn() then`); a declared source or `secretwrap()` has no declared type
 and is asked all of them. Not followed: a value saved into a table or into saved
 variables, the fields of rows inside a returned list, a value handed to a function of yours and
 used there. Three settings teach it what your own code hands back:
@@ -193,7 +206,10 @@ read in another file, or handed to a function of the addon and read there, isn't
 
 `check.js --negative` proves the checks rather than the code: it needs a green run, then plants
 one known break per check on a temp copy and reports `[CAUGHT]`, `[ESCAPED]` (exit code 1: the
-check is blind, fix the check) or `[UNPROVEN]` (the check was skipped). Run it after changing a
+check is blind, fix the check) or `[UNPROVEN]` (the check was skipped). For the `api` and `secret`
+checks it also plants every entry of `banned-apis.json` and `measured-secrets.json` for the addon's
+flavor (and one event the docs tag `HasRestrictions`) in one go, and each has to be named in the
+report; an addon of a flavor those files don't cover gets no such row. Run it after changing a
 check's settings in `addons.json`, after adding a check, and before trusting a long green streak.
 
 Something the checks can't read is a failure, never a pass: no file to check, an addon declared but
@@ -303,6 +319,15 @@ with the test-realm branch (`forever_ptr` for Forever, `ptr` for retail) when th
 higher build, so you see what the next patch changes for your addons before it ships. It marks
 nothing, and it warns when the test branch mirrors another product than a test realm of the live
 one: `forever_ptr` has mirrored Forever's old beta product since 2026-12-03 and previews nothing.
+`--watch-branch <other>` compares live with any other branch Gethe mirrors (`ptr`, `ptr2`, `live`,
+`beta`...), from the generated API docs only, since two clients' UI code differs everywhere: the
+documented names your addons use that the other branch changed or doesn't document, the secrecy
+and argument-tag changes on names both document (yours first), and the tag names and values the
+other branch uses that yours has nowhere yet. That last list is where an upstream tightening
+shows before it reaches your client (Retail 12.2's `SecretReturnTags=Quantity` on unit health and
+power, and `SecretArguments=AllowedWhenTaintedIfTagged` with `SecretArgumentsRequiredTags=Quantity`
+on status bar and curve setters, read on `ptr2` 12.2.0.71371 on 2026-12-15). It marks nothing and
+goes with neither `--mark`, `--next`, `--from` nor `--to`.
 For Forever, the `wow-forever-api` skill holds what's been measured so far.
 
 The same clone feeds `/wow-addon-dev:api-study`, which studies the API surface itself rather than

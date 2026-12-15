@@ -35,12 +35,22 @@ Then:
    (`Documentation/BlizzardInterfaceResources-<branch>`). With them, a name the engine defines is
    found, and when the lists are from the same build as the UI source an unlisted global fails
    instead of asking. Cloning is a download: offer it, don't do it unasked.
+   An `[API]` line that says `banned by banned-apis.json` or `the generated docs tag it
+   HasRestrictions` is a use the client refuses or crashes on, not a missing name: remove the
+   registration or the call (the line gives the reason, and for a banned function what to call
+   instead). It fails even without a UI source clone. Only a deliberate use, such as a probe that
+   checks the refusal, goes under `"api": { "known": [...] }`, with the user's go.
 5. A `secret` or `taint` line is a place to look at, not a verdict. Read the code around it: for
    `secret`, can that value be secret where this runs (the tag in the line says when), and is it
    tested or handed to a widget that accepts secrets; for `taint`, does the write land on
    something Blizzard's secure code reads. Fix real ones; list a deliberate one under that check's
    `"known"` only with the user's go. A `secret` line tagged `("secret.sources" in addons.json)`
    comes from a helper the workspace declared: the same question, about that helper's result.
+   A line tagged `(measured-secrets.json, ...)` comes from a fact measured in game that the docs
+   don't state: a result measured secret (`d:IsZero()` in a fight) or an argument that throws on
+   `nil` (`SetAlphaFromBoolean(nil)`). Hand the result to a widget or test it first; pass a real
+   value. A `[NOTE] measured-secrets.json: ... safe to prune` line fails nothing: the docs of this
+   build now tag that entry, so the plugin's data file can drop it.
    A `combat` line names a place that registers `PLAYER_REGEN_ENABLED` itself in an addon that
    opted into one helper for the end of a fight: move that work into the helper the line names, or
    add the file to `"combat": { "allow": [...] }` with the user's go. `[SKIP] combat ... not

@@ -208,6 +208,10 @@ function literalArgs(toks, open) {
 // A wrapper named ...Safe is taken to handle an event the client doesn't know.
 const EVENT_CALLEE = /^Register(Unit)?Event(?!.*Safe)/;
 const EVENT_NAME = /^[A-Z][A-Z0-9]*(_[A-Z0-9]+)+$/;
+// Any call that registers events, wrappers included (RegisterEvent, RegisterUnitEvent,
+// RegisterEventSafe, RegisterFrameEventAndCallback, RegisterFrameForEvents...): every event name
+// written as a string inside its parentheses counts as registered. UnregisterEvent doesn't match.
+const REGISTERS_CALLEE = /^Register\w*Event/;
 
 // What one file uses. `locals` are the file's own; `guarded` holds every name (or "Base.field")
 // the file tests for somewhere, which is taken as a sign that its absence is handled.
@@ -215,6 +219,7 @@ function usesOf(src) {
   const toks = lex(src);
   const { locals, defined } = declarations(toks);
   const uses = [];
+  const registers = [];
   const guarded = new Set();
   const cached = new Set(cachedGlobals(toks));
   const libs = libLocals(toks);
@@ -230,6 +235,7 @@ function usesOf(src) {
     if (tok.t !== 'name') continue;
     const member = is(prev, '.') || is(prev, ':');
     const call = isCallOpener(next);
+    if (is(next, '(') && REGISTERS_CALLEE.test(tok.v)) registeredIn(toks, k + 1, registers);
     if (!member) {
       if (is(prev, 'function')) continue;
       if (is(next, '.') && toks[k + 2] && toks[k + 2].t === 'name') {
@@ -255,7 +261,18 @@ function usesOf(src) {
     if (call && is(prev, ':') && !onLib) uses.push({ kind: 'method', name: tok.v, line: tok.line });
     if (call && EVENT_CALLEE.test(tok.v)) eventUse(toks, k, uses);
   }
-  return { uses, locals, defined, guarded };
+  return { uses, locals, defined, guarded, registers };
+}
+
+// The event names written as strings anywhere inside the parentheses opened at index open.
+function registeredIn(toks, open, out) {
+  let depth = 0;
+  for (let k = open; k < toks.length; k++) {
+    const tok = toks[k];
+    if (tok.t === 'str') { if (depth > 0 && EVENT_NAME.test(tok.v)) out.push({ name: tok.v, line: tok.line }); continue; }
+    if (tok.v === '(' || tok.v === '{' || tok.v === '[') depth++;
+    else if ((tok.v === ')' || tok.v === '}' || tok.v === ']') && --depth === 0) return;
+  }
 }
 
 function eventUse(toks, k, uses) {

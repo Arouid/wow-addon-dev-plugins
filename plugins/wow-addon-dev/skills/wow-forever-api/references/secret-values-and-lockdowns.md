@@ -126,6 +126,33 @@ that waited for an error changed nothing, because no error ever comes on that pa
   in that addon, the targeted read returned `nil` and the fallback sweep over `GetAuraDataByIndex`
   is what threw and deferred the verdict to the end of combat. Check which call actually raises.
 
+## What the docs don't say: duration objects, a setter that refuses nil, a formatter, aura buttons
+
+- **`IsZero()` and `HasExpired()` on a duration object answer a secret boolean in a fight**
+  (measured on Forever build 71346, 2026-12-12, on the object `C_Spell.GetSpellCooldownDuration`
+  returns for one of the player's spells: in the fight the object itself was a plain value and
+  `HasSecretValues()` answered a plain `true`; out of combat, spell ready, both answered a plain
+  `true` and `HasSecretValues()` a plain `false`). Their entries
+  in `LuaDurationObjectAPIDocumentation.lua` carry no Secret tag (still none on 71427), so nothing
+  in the docs warns you. A truth test or a comparison on the answer raises: hand it to a widget
+  (`SetShown`, `SetAlphaFromBoolean`) or test it with `issecretvalue` first.
+- **`SetAlphaFromBoolean(nil, ...)` throws** (measured on build 71427, 2026-12-14). The docs
+  declare its first argument `bool`, `Nilable = false` (`SimpleRegionAPIDocumentation.lua:141`,
+  `SimpleFrameAPIDocumentation.lua:1152`), and the client means it. When the boolean can be
+  missing, turn `nil` into `false` with a `nil` comparison (`if v == nil then v = false end`; a
+  comparison with `nil` is allowed on a secret), never with `v or false`, which tests `v`.
+- **`TruncateWhenZero(0.5)` returned a one-character string** (measured on build 71427,
+  2026-12-14), although its doc says it rounds down to an integer and returns an empty string for
+  zero (`StringUtilDocumentation.lua:188-191`). Only an exact zero gives the empty string: don't
+  count on a fraction below 1 showing nothing.
+- **Buttons of an engine aura container are 0 by 0 unless you size them.** Declared in the UI
+  source (build 71427, read 2026-12-15): the container's flow layout reads each button's size
+  (or the group's `elementWidth` / `elementHeight`) and only anchors it
+  (`Blizzard_AuraContainer/Blizzard_CustomAuraContainer.lua:789-797`); nothing in it sets a size.
+  Seen on 2026-12-12 (build 71346): a row whose buttons were never sized stayed empty in a fight
+  with three of the player's DoTs on the target. Size each button in `initializeFrame`
+  (`button:SetSize(w, h)`).
+
 ## Two separate lockdowns
 
 Measured on 2026-09-30 with `C_RestrictedActions.GetAddOnRestrictionState(0..5)`:
