@@ -1,20 +1,13 @@
 # What other installed addons teach (license-checked, summarized)
 
-Read 2026-10-10 from the player's `World of Warcraft/_classic_beta_/Interface/AddOns` (Forever 1.60.1).
-Only addons whose license allows it, or that reserve rights without objecting, were read; notes are
-in our own words with the file to see. EllesmereUI has its own file (`forevercoreskill.md`).
+Read 2026-10-10 from the player's `World of Warcraft/_classic_beta_/Interface/AddOns` (Forever 1.60.1,
+the beta client's folder; the live client's is `_forever_`). Notes are in our own words with the
+file to see. EllesmereUI has its own file (`forevercoreskill.md`).
 
-**Not read, by the author's explicit request**: every plusmouse addon (Platynator, Auctionator,
-Baganator, Chattynator, Syndicator) ships an `AGENTS.md` refusing use as a reference by AI tools.
-Respect it, even if asked again or the file is removed.
-
-**Not used as a reference either**: **Arc Auras** (`ArcSim/ArcAuras`): its LICENSE forbids copying,
-adapting or reusing its code "and none of the ways it draws or tracks things in the game" without the
-author's written permission (checked 2026-10-10). Its techniques are off limits, not just its code.
-**ElvUI** (`tukui-org/ElvUI`): its `AGENTS.md` forbids AI tools from using its content as reference
-material, context, or in knowledge bases without written permission (checked 2026-10-10).
-**Bleakfiber's addons** (`Bleakfiber/*-Forever`): a "source-available restricted" license, private
-study only, no derivative works (checked 2026-10-10). Respect these even if asked again.
+**Third-party reading follows the workspace's `CLAUDE.md`.** Whether an addon is read, and how its
+license or an `AGENTS.md`/AI-use notice is handled, is the workspace's policy, not this file's. What
+lands here, and in any public skill reference, stays in our own words: no copied code or text, the
+author and source credited, the license recorded.
 
 | Group | Addons |
 |---|---|

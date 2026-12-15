@@ -4,6 +4,44 @@ Each plugin's `version` in `plugins/<plugin>/.claude-plugin/plugin.json` goes up
 release: Claude Code files an installed plugin by its version, so an update that keeps the same
 number may never reach people who already installed it.
 
+## wow-addon-dev 0.5.52 - 2026-12-15 (Finess's copy)
+
+The commands and skills defer to the workspace's `CLAUDE.md` instead of overruling it. 0.5.51 is
+the number of a separate change (`api-gotcha-reviewer` on `opus`).
+
+- `swarm`: the workspace's `CLAUDE.md` sets PvP scope, whether display features may be built on
+  runtime leak or boundary findings (a kind check on every read, a fallback when a build hides the
+  value again) and any exception it approves by name; its agents get those rules with their brief.
+  The adversarial researcher is called only when an agent is about to give up on or cut a feature
+  because of a secret, not on every routine secret or nil check. Borderline now means what
+  `CLAUDE.md` leaves open. Never register a `RequireNPERestricted` event (such as
+  `TUTORIAL_COMBAT_EVENT`) either, and never call `C_EquipmentSet.GetItemLocations`. The locale
+  table is required only when the addon's `addons.json` entry has a `locale` block. New facts go to
+  `docs/research/knowledge.md` (the old "New Discoveries" pointed nowhere).
+- `api-study`: leak, boundary and PvP items are candidates where `CLAUDE.md` allows building on
+  them; only what it leaves open goes to the person as a decision.
+- `study`: license and AI-use notices are handled as `CLAUDE.md` says; proposed skill edits stay in
+  our own words. The adversarial researcher joins only when asked or when a gap blocks a feature.
+- `forever-techniques`: the status table uses the five evidence tags (measured, seen, declared,
+  reported, unverified), with broken and partly as outcome labels. Widget read-backs and PvP scope
+  defer to `CLAUDE.md`'s approved exceptions. The fixed list of addons never to read is replaced by
+  a note that third-party reading follows `CLAUDE.md` (here and in `references/addon-lessons.md`).
+- `wow-forever-api` and `link`: Forever's game folder is `_forever_` (`_classic_beta_` was the
+  beta's).
+- `plugin.json`: homepage and repository point to `Arouid/wow-addon-dev-plugins`; the `study`,
+  `api-study`, `swarm` and `addon-researcher` sentences match the above. License and credit to
+  Wafhien unchanged.
+- `init` adds the marketplace from `Arouid/wow-addon-dev-plugins` (was the repository's old name),
+  and the README's install lines use that repository and the `finess-wow-addons` marketplace name.
+
+## dev-workflow-core 2.0.2 - 2026-12-15 (Finess's copy)
+
+- `setup-project` no longer hard-codes the marketplace name: it reads it from the project's
+  `.claude/settings.json` and writes `"dev-workflow-core@<marketplace-name>": true` with the real
+  name.
+- `plugin.json`: homepage and repository point to `Arouid/wow-addon-dev-plugins`. License and
+  credit to Wafhien unchanged.
+
 ## wow-addon-dev 0.5.51 - 2026-12-15
 
 - `api-gotcha-reviewer` runs on `opus` (was `sonnet`). It is the last check before a PR and covers

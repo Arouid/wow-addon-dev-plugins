@@ -144,7 +144,11 @@ Say:
 
 - what was written and why these limits (quote the measured numbers);
 - how to turn the plugin on for the project: `enabledPlugins` in the project's
-  `.claude/settings.json`, with `"dev-workflow-core@wow-addon-workspace": true`;
+  `.claude/settings.json`, with `"dev-workflow-core@<marketplace-name>": true`, where
+  `<marketplace-name>` is the name the marketplace holding this plugin was added under. Read it from
+  that file first (a key of `extraKnownMarketplaces`, or the part after `@` of a plugin already in
+  `enabledPlugins`) and write the real name, never a guess; if the file names none, ask, or point
+  to `/plugin marketplace list`;
 - that **the hooks manifest is only read when a session starts**: restart for the hooks to take
   effect;
 - **if `node` isn't on the `PATH`**: the hooks are written in JavaScript and won't run. Check it
