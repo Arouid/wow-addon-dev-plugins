@@ -4,6 +4,35 @@ Each plugin's `version` in `plugins/<plugin>/.claude-plugin/plugin.json` goes up
 release: Claude Code files an installed plugin by its version, so an update that keeps the same
 number may never reach people who already installed it.
 
+## wow-addon-dev 0.5.50 - 2026-12-15 (Finess's copy)
+
+Five agents rewritten by Finess, same jobs:
+
+- `wow-api-lookup` runs on `sonnet` (was `haiku`), so traces across several files, secrecy tags and
+  PTR differences don't miss tags. It now quotes every secrecy and restriction tag as written
+  (or says "untagged, unknown, not plain"), cites the build from `version.txt`, and reports PTR
+  drift when a PTR clone is there.
+- `api-gotcha-reviewer` gains a second mode, a trap audit of a studied addon's patterns before we
+  adopt them, and more traps in its table: `DurationObject:IsZero()`/`HasExpired()` in a Lua `if`,
+  `SetAlphaFromBoolean(nil)`, `TUTORIAL_COMBAT_EVENT`, `InCombatLockdown()` inside
+  `PLAYER_REGEN_DISABLED`, frames parented to an open Blizzard window, engine aura containers,
+  `C_EquipmentSet.GetItemLocations`.
+- `addon-researcher` gains a targeted mode for one addon (answers its caller instead of a sweep
+  report), sorts findings as guard, sink, read-back, taint or perf, and the run report gets a table
+  of other addons' decoding.
+- `api-researcher` and `adversarial-researcher` defer to the workspace's `CLAUDE.md` on leaks,
+  boundary findings and PvP, and check a PTR clone for incoming tags when one exists. The
+  adversarial researcher adds heal-prediction calculators and twin-bar crossfades to its routes and
+  patch risk to every log entry. `api-researcher` now carries the 0.5.49 line on other addons'
+  decoding too (in place of #29).
+
+## dev-workflow-core 2.0.1 - 2026-12-15 (Finess's copy)
+
+- `docs-consistency-auditor` and `spec-updater` rewritten by Finess. The auditor also looks for a
+  rule changed in one file but not in its copies (handoffs, agents, skills) and for tag sets or
+  log timestamps that disagree. The spec updater also sweeps command cheat sheets, agent and skill
+  definitions (frontmatter too) and tests that hold a doc equal to the code.
+
 ## wow-addon-dev 0.5.49 - 2026-12-15 (Finess's copy)
 
 - `addon-researcher` and `adversarial-researcher`: when an addon they read turns a hidden value into a
