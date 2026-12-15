@@ -42,6 +42,11 @@ the number of a separate change (`api-gotcha-reviewer` on `opus`).
 - `plugin.json`: homepage and repository point to `Arouid/wow-addon-dev-plugins`. License and
   credit to Wafhien unchanged.
 
+## wow-addon-dev 0.5.51 - 2026-12-15
+
+- `api-gotcha-reviewer` runs on `opus` (was `sonnet`). It is the last check before a PR and covers
+  secret values and taint; it runs about once per PR, so the stronger model costs little.
+
 ## wow-addon-dev 0.5.50 - 2026-12-15 (Finess's copy)
 
 Five agents rewritten by Finess, same jobs:
