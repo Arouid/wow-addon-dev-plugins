@@ -5,7 +5,7 @@ tools: Read, Grep, Glob, Bash, Skill
 skills:
   - wow-addon-dev:wow-forever-api
   - wow-addon-dev:chat-output
-model: sonnet
+model: opus
 color: red
 ---
 
