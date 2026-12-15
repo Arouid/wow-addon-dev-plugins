@@ -11,10 +11,10 @@ target of each observation. Collected while porting two addons to Forever during
 
 ## The target
 
-- Client folder `_classic_beta_` during the beta, version **1.60.1**, `## Interface: 16001`.
-  Vanilla level-60 content, but the **Mainline UI layer** (about 12.1.5, "Midnight"), addon
-  restrictions included. Code written for Classic Era breaks in many places; code written for
-  modern Retail mostly works.
+- Client folder `_forever_` (it was `_classic_beta_` during the beta), version **1.60.1**,
+  `## Interface: 16001`. Vanilla level-60 content, but the **Mainline UI layer** (about 12.1.5,
+  "Midnight"), addon restrictions included. Code written for Classic Era breaks in many places;
+  code written for modern Retail mostly works.
 - **`WOW_PROJECT_ID` was 1 up to build 70124, then 18 (`WOW_PROJECT_CAMELOT`) from build 70170**
   (seen in game, 2026-10-02). A check that compares to `WOW_PROJECT_MAINLINE` or to `1` alone
   turns false without a sound: accept both, and guard `WOW_PROJECT_CAMELOT` against `nil`.

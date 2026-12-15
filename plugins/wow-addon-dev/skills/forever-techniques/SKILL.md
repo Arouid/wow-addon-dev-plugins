@@ -1,21 +1,25 @@
 ---
 name: forever-techniques
-description: "A catalog of TECHNIQUES that work (or are expected to) on WoW: Forever 1.60.1: the five ways to derive a conditional from hidden (secret) values, learned building Mage Kit (Finess, 2026-10-07 to 10-10) and from reading 40+ Forever addons whose licenses allow it (EverAuras, ForeverAuras, Plater, TellMeWhen, Cooldown Manager Centered, Enhance QoL, Priestly, BazUI, ...; own-words notes in references/). Covers: reading what the game hides (aura filters and their identity rule, engine-drawn timers, colors and GEOMETRY GATES from secret values, aura sounds and animations the engine plays), which aura reads survive combat, exact distance without a distance API, enemy awareness (stealth, who targets you, PvP flags, layers), secure buttons (snippets: broken on the first builds, working since 70338), Cooldown Manager hooks, the full C_Secrets predicate kit, and the frontier still to probe. Each entry: the technique, its proof (Blizzard source, in-game measurement or another author's dated report) and its status (measured / partly / declared / reported / candidate / broken). Use when designing a Forever feature, when an old technique fails on secret values, before calling something impossible, or before reading another addon (license rules). Complements wow-forever-api (facts) with ways to build on them."
+description: "A catalog of TECHNIQUES that work (or are expected to) on WoW: Forever 1.60.1: the five ways to derive a conditional from hidden (secret) values, learned building Mage Kit (Finess, 2026-10-07 to 10-10) and from reading 40+ Forever addons whose licenses allow it (EverAuras, ForeverAuras, Plater, TellMeWhen, Cooldown Manager Centered, Enhance QoL, Priestly, BazUI, ...; own-words notes in references/). Covers: reading what the game hides (aura filters and their identity rule, engine-drawn timers, colors and GEOMETRY GATES from secret values, aura sounds and animations the engine plays), which aura reads survive combat, exact distance without a distance API, enemy awareness (stealth, who targets you, PvP flags, layers), secure buttons (snippets: broken on the first builds, working since 70338), Cooldown Manager hooks, the full C_Secrets predicate kit, and the frontier still to probe. Each entry: the technique, its proof (Blizzard source, in-game measurement or another author's dated report) and its evidence tag (measured / seen / declared / reported / unverified; broken and partly mark the outcome). Use when designing a Forever feature, when an old technique fails on secret values, before calling something impossible, or before reading another addon (that follows the workspace's CLAUDE.md; notes here stay in our own words). Complements wow-forever-api (facts) with ways to build on them."
 ---
 
 # Forever techniques (from Mage Kit)
 
 Facts say what the client does (`wow-forever-api`); this says **what to build with them**. Every
-technique has a status, and only `measured` means seen working in game:
+technique carries one of five evidence tags, and only `measured` and `seen` mean it worked in game:
 
-| Status | Meaning |
+| Tag | Meaning |
 |---|---|
-| **measured** | seen working in game; date and build in Mage Kit's `docs/verified-in-game.md` |
-| **partly** | seen working in some conditions; the rest untested (said which) |
+| **measured** | recorded in game by a probe or a log; date and build in Mage Kit's `docs/verified-in-game.md` |
+| **seen** | seen on screen in game, not recorded by a probe; date and build |
 | **declared** | in Blizzard's Forever source (`Gethe/wow-ui-source`, branch `forever`), not yet tried in game |
-| **candidate** | a new system that could carry it; to probe first (Mage Kit: Debug > Probing for secrets) |
 | **reported** | another addon's author says it's field-tested (e.g. EllesmereUI's comments); not seen by us yet |
-| **broken** | measured NOT to work: don't retry without a reason |
+| **unverified** | an idea, an inference or a new system that could carry it; to probe first (Mage Kit: Debug > Probing for secrets) |
+
+Two outcome labels go with a tag, never instead of one: **broken** = measured or seen NOT to work
+(don't retry without a reason), **partly** = measured or seen working in some conditions, the rest
+untested (said which). Older entries use **candidate** for what is now **unverified**, and their
+**measured** also covers what is now **seen**.
 
 Build 70245 unless said. Mage Kit's files are the working examples (`MageKit/<file>`). Section 6
 summarizes what EllesmereUI's source comments teach (`references/forevercoreskill.md`).
@@ -57,8 +61,11 @@ Notes: D is the sanctioned path Blizzard built for hidden values and the most fu
 what the game currently leaves readable; Blizzard has tightened such gaps between builds, so keep
 each with its date and re-check after patches (`/wow-addon-dev:patch-diff`, Mage Kit's probes).
 Reading an engine widget back (its size, visibility) to recover a hidden value is blocked by design
-(aura buttons deny tainted access while auras are secret; containers forbid layout scripts): don't
-build on it.
+in most places (aura buttons deny tainted access while auras are secret; containers forbid layout
+scripts): don't build on it by default. A workspace's `CLAUDE.md` may approve exceptions by name
+(a helper or a read-back, display only): use those exactly as named there, and nowhere else.
+PvP: the PvP entries in this skill say what the client does in battlegrounds and world PvP, not
+whether to build on it; what is in scope in PvP follows the workspace's `CLAUDE.md`.
 
 ## 1. Reading what the game hides
 
@@ -326,9 +333,10 @@ file of each; read the original there. The headlines:
 
 ## 7. Learned from other installed addons
 
-`references/addon-lessons.md`: every installed addon whose license allows reading (or reserves rights
-without objecting), license-checked 2026-10-10, summarized in our own words. Never read the plusmouse
-addons (their AGENTS.md refuses AI use). Headlines:
+`references/addon-lessons.md`: installed addons read and license-checked 2026-10-10, summarized in
+our own words. Whether to read a third-party addon, and how its license or AI-use notice is handled,
+follows the workspace's `CLAUDE.md`; whatever lands in this skill and its references stays in our
+own words, with no copied code or text, and credits the author. Headlines:
 - A SECRET spell ID still gives its icon and name (`C_Spell.GetSpellTexture` / `GetSpellName` take
   secrets) and `UnitSpellTargetName` shows who a cast targets: display-only, works in battlegrounds.
 - `UnitAffectingCombat("player")` can flip before `InCombatLockdown()`: a last window for secure changes.
@@ -470,9 +478,9 @@ flags. It DISAGREES with Forever's source on what an unusable `includeSpellIDs` 
   frames, embeddable unmodified: Context's drag-and-drop groups), Mechanic (dev tooling: API stubs
   generated from the docs for offline tests), KSmartDebuff, Metails, ForeverRing, Datamine, DBM-PvP,
   flyPlateBuffsFixed.
-- Not used: Arc Auras (its license forbids reusing even its methods), ElvUI (its AGENTS.md forbids AI reference use), Bleakfiber's addons (private study only), Threat Plates (its source
-  `.toc` has no Forever line), HealBot and OPie (no public
-  source: a download would need Finess's OK).
+- Not summarized here: Threat Plates (its source `.toc` has no Forever line), HealBot and OPie (no
+  public source). Reading any other third-party addon, and how its license or AI-use notice is
+  handled, follows the workspace's `CLAUDE.md`; notes that reach this skill stay in our own words.
 
 ## 14. December 2026 sweep (501 more Forever repos, builds 70338 to 71346)
 
