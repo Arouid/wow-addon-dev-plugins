@@ -62,6 +62,10 @@ are confirmed (attached frame); the rest wasn't re-checked.
 - pattern: remember the wanted state, call nothing in combat, replay it on
   `PLAYER_REGEN_ENABLED`; tuck it away (`SetAlpha(0)`) on `PLAYER_REGEN_DISABLED`, when changes
   still go through;
+- **`InCombatLockdown()` is still `false` inside a `PLAYER_REGEN_DISABLED` handler** and turns
+  `true` one frame later (measured on Forever build 71346, 2026-12-11). A "wait for the end of the
+  fight" helper that asks `InCombatLockdown()` from that handler runs its work at once, in the
+  fight: queue it a frame later, or decide from the event itself rather than from the state;
 - Escape key: never put a protected frame in `UISpecialFrames`; put an **invisible, unprotected
   proxy** there instead.
 
@@ -275,6 +279,35 @@ dungeon, out of combat). Re-check with the same gestures after a patch.
   cast by a player you have no unit token for, and `isFromPlayerOrPlayerPet` is true for it: it
   means "cast by a player", not "cast by you". Do what Blizzard's `AuraUtil.lua` does:
   `(aura.sourceUnit ~= nil) and UnitIsUnit("player", aura.sourceUnit)`.
+
+## Creating a frame inside an open Blizzard window, with the gamepad interface
+
+Declared in the UI source (Forever build 71427, read 2026-12-15; the same code on 71346): the
+gamepad's Smart Navigation post-hooks `CreateFrame`
+(`Blizzard_GamepadSmartNavigation/SmartNavigation.lua:255-265`), and for every frame created with a
+parent it refreshes the button groups of the Blizzard window that parent belongs to
+(`UpdateParent`, `:1799-1804`). A post-hook runs in the caller's execution, so an addon that creates
+a frame with a parent inside an open Blizzard window does that refresh tainted, and the window's
+navigation state is then written by addon code. Reported effect, not yet seen in game: the gamepad
+action bar's interact target gets blocked afterwards (study note, 2026-12-12, build 71346). Only
+the parent handed to `CreateFrame` is seen by the hook: create the frame on `UIParent` and anchor
+it to the window with `SetPoint` instead of passing the window as its parent.
+
+## A game option changed mid-session can leave a tainted copy in Blizzard's cache
+
+Declared in the UI source (Forever build 71427, read 2026-12-15): `CVAR_UPDATE` is a synchronous
+event (`ConsoleDocumentation.lua:174-177`), so it runs inside the `SetCVar` call that fired it,
+in the caller's execution. Blizzard's `CVarCallbackRegistry` keeps a cache of the options its code
+marks cachable (76 calls of `SetCVarCachable` in that build, most in the gamepad and the group
+finder). Its `GetCVarValue` stores a value only when `issecure()` is true
+(`Blizzard_SharedXMLBase/CvarUtil.lua:146-157`), but its `CVAR_UPDATE` handler stores the new
+value with no such test (`:132-143`). An addon's `SetCVar` on a cachable option therefore writes
+that cache from tainted code, and every Blizzard read of the cache stays tainted until the next
+`CVAR_UPDATE` for that option. Reported by a published addon's notes (2026-12-14); seen the other
+way once: after a mid-session change of the auto-loot option, the gamepad action bar's copy stayed
+secure (measured 2026-12-12, build 71346), so it depends on the option and on who reads it. Change
+game options at `PLAYER_LOGOUT` (they apply at the next login or `/reload`), or only those no
+Blizzard code marks cachable.
 
 ## Method when something gets blocked
 

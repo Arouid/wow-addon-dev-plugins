@@ -269,7 +269,8 @@ test('--negative: every planted break is caught, and the workspace itself is lef
   assert.match(r.out, /\[CAUGHT\]\s+toc\s+a UTF-8 BOM/);
   assert.match(r.out, /\[CAUGHT\]\s+toc\s+a file that doesn't exist/);
   assert.match(r.out, /\[CAUGHT\]\s+api\s+a call to a method Blizzard doesn't have/);
-  assert.match(r.out, /3 planted break\(s\) caught\./);
+  assert.match(r.out, /\[CAUGHT\]\s+api\s+2 banned or restricted use\(s\) from banned-apis\.json/);
+  assert.match(r.out, /4 planted break\(s\) caught\./);
   assert.equal(fs.readFileSync(path.join(root, 'Hello/Hello.lua'), 'utf8'), before);
 });
 
@@ -448,6 +449,8 @@ test('secret: a boolean in a truth test, a string in a method, tonumber or a key
     'local n = tonumber(UnitName("x"))',
     'if C_Spell.GetSpellCooldown(1).duration == nil then end',
     'local up = not UnitIsDeadOrGhost("pet")',
+    'local handed = up and UnitIsDeadOrGhost("pet")',
+    'if up and UnitIsDeadOrGhost("pet") then end',
     '',
   ].join('\n')), 'secret');
   assert.equal(r.code, 1, r.out);
@@ -457,7 +460,10 @@ test('secret: a boolean in a truth test, a string in a method, tonumber or a key
   assert.match(r.out, /Hello\.lua:22 info, the result of C_Spell\.GetSpellCooldown\(\), .* has a field read in an operation/);
   assert.match(r.out, /Hello\.lua:23 the result of UnitName\(\), .* is handed to tonumber/);
   assert.match(r.out, /Hello\.lua:25 the result of UnitIsDeadOrGhost\(\), .* is tested for truth/);
-  assert.match(r.out, /6 place\(s\) to look at/);
+  // after "and", handed on untested (26); tested by the if around it (27)
+  assert.match(r.out, /Hello\.lua:27 the result of UnitIsDeadOrGhost\(\), .* is tested for truth/);
+  assert.doesNotMatch(r.out, /Hello\.lua:26 /);
+  assert.match(r.out, /7 place\(s\) to look at/);
 });
 
 test('secret: a test clears its own function only, a scrubber is no test, a declared test matches by its full name; a shared "skip" is honoured', () => {

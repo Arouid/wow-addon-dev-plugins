@@ -78,6 +78,22 @@ only sees the files that existed the day it ran.
   throw, it raises `ADDON_ACTION_FORBIDDEN` blamed on your addon, **invisible to `pcall`**.
   `CombatLogGetCurrentEventInfo` is dead. Test `C_CombatLog.IsCombatLogRestricted()` before any
   registration (it returned `true` in a city on 2026-09-21). Never register "just to see".
+- **Seven events carry `HasRestrictions` on Forever** (declared, build 71427, read 2026-12-15):
+  `COMBAT_LOG_EVENT`, `COMBAT_LOG_EVENT_UNFILTERED`, `COMBAT_LOG_APPLY_FILTER_SETTINGS`,
+  `COMBAT_LOG_REFILTER_ENTRIES`, `MINIMAP_PING`, `UNIT_PING_PIN_ADDED`, `UNIT_PING_PIN_REMOVED`.
+  **`TUTORIAL_COMBAT_EVENT` carries `RequireNPERestricted` instead** (declared,
+  `TutorialDocumentation.lua:57-58`; read on build 71346 on 2026-12-12, the same on 71427), and
+  the client's own event lists, as dumped by a headless-client project, flag it restricted beside
+  those seven. Register none of the eight. The `api` check of `/wow-addon-dev:check` fails on a
+  registration of any event the docs tag `HasRestrictions` and of the ones
+  `scripts/data/banned-apis.json` names, whatever call registers it.
+- **Never call `C_EquipmentSet.GetItemLocations`** (reported 2026-12-05 by an addon author,
+  recorded 2026-12-11 on build 71346, not measured): it crashes the client outright for some saved
+  sets, and no `pcall` catches a crash. To know whether a bag item belongs to a set, ask
+  `C_Container.GetContainerItemEquipmentSetInfo(bag, slot)` (declared,
+  `ContainerDocumentation.lua:158`, 71427: `inSet`, `setList`); for a set's items,
+  `C_EquipmentSet.GetItemIDs(setID)`. The `api` check fails on the call too
+  (`banned-apis.json`).
 - **Questie** (`Modules\ForeverCompat.lua`) re-injects about 35 Classic globals
   (`GetQuestLogTitle`, `GetNumSkillLines`, `GetSkillLineInfo`, `UnitAura`, `GetFactionInfo`,
   `SetDesaturation`...). An `if Global then`, or a dispatch that tries the old API first, then runs

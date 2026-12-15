@@ -4,6 +4,46 @@ Each plugin's `version` in `plugins/<plugin>/.claude-plugin/plugin.json` goes up
 release: Claude Code files an installed plugin by its version, so an update that keeps the same
 number may never reach people who already installed it.
 
+## wow-addon-dev 0.5.53 - 2026-12-15 (Finess's copy)
+
+Checks driven by data files, a branch watch for patch-diff, and dated facts:
+
+- New data files next to `scripts/data/measured-globals.json`, same layout (a `_comment`, one block
+  per flavor, each entry with build, date, evidence tag and reason). A new fact on a new build is a
+  line there, never a change to the checks' code:
+  - `banned-apis.json`: events never to register, functions never to call. Forever:
+    `TUTORIAL_COMBAT_EVENT` (`RequireNPERestricted`) and `C_EquipmentSet.GetItemLocations`
+    (reported to crash the client for some saved sets).
+  - `measured-secrets.json`: what the docs don't say. Forever: `IsZero` and `HasExpired` on a
+    duration object (measured secret booleans in a fight), `SetAlphaFromBoolean` (throws on a nil
+    first argument).
+- `api` check: fails on the registration of an event the generated docs tag `HasRestrictions` or
+  that `banned-apis.json` bans, through any `Register...Event` call (wrappers and event tables
+  included, `Unregister` left alone), and on a use of a banned function, with the reason. Fails on
+  those even without a UI source clone. A deliberate use goes under `"api": { "known": [...] }`.
+  The cached index format moves to 6 (rebuilt once).
+- `secret` check: follows `obj:IsZero()` / `obj:HasExpired()` whatever `obj` is (a local, a field,
+  a call's result), fails a literal `nil` or a missing first argument to `SetAlphaFromBoolean`, and
+  leaves alone a file's own methods of those names. Prints a non-failing `[NOTE] measured-secrets.json:
+  <name> is now tagged in Blizzard docs — safe to prune` once a build's docs tag an entry
+  (`SecretReturns`, `SecretWhen...`, `SecretIn...`). A value right after `and` / `or` is no longer
+  taken as tested (`local up = ok and Fn()` hands `Fn()`'s result back untested); `if ok and Fn()
+  then` still is.
+- `--negative` plants every entry of both files for the addon's flavor, plus one event the docs tag
+  `HasRestrictions`, and each must be named in the report. One `[UNPROVEN]` row per skipped check.
+- `patch-diff --watch-branch <other>` (`ptr`, `ptr2`, `live`...): the live branch's generated API
+  docs against any other branch Gethe mirrors, marking nothing: names your addons use that it
+  changed or doesn't document, secrecy and argument-tag changes on names both document, and the tag
+  names and values the other branch uses that yours has nowhere (Retail 12.2's `Quantity` tags and
+  `AllowedWhenTaintedIfTagged` show there). The code search it shares with `api-study --diff` moved
+  to `scripts/lib/codesearch.js`.
+- `wow-forever-api` references, dated, in our own words: `InCombatLockdown()` still false inside a
+  `PLAYER_REGEN_DISABLED` handler; Smart Navigation's `CreateFrame` post-hook and frames created
+  inside an open Blizzard window; the cache of `CVarCallbackRegistry` written from tainted code on
+  a mid-session `SetCVar`; `IsZero` / `HasExpired` secret in a fight; `SetAlphaFromBoolean(nil)`
+  throws; `TruncateWhenZero(0.5)` gives one character; engine aura buttons stay 0 by 0 unless sized
+  in `initializeFrame`; the eight restricted events; `GetItemLocations` and what to call instead.
+
 ## wow-addon-dev 0.5.52 - 2026-12-15 (Finess's copy)
 
 The commands and skills defer to the workspace's `CLAUDE.md` instead of overruling it. 0.5.51 is
