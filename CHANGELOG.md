@@ -31,6 +31,8 @@ the number of a separate change (`api-gotcha-reviewer` on `opus`).
 - `plugin.json`: homepage and repository point to `Arouid/wow-addon-dev-plugins`; the `study`,
   `api-study`, `swarm` and `addon-researcher` sentences match the above. License and credit to
   Wafhien unchanged.
+- `init` adds the marketplace from `Arouid/wow-addon-dev-plugins` (was the repository's old name),
+  and the README's install lines use that repository and the `finess-wow-addons` marketplace name.
 
 ## dev-workflow-core 2.0.2 - 2026-12-15 (Finess's copy)
 
