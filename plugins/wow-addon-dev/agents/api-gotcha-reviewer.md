@@ -5,7 +5,7 @@ tools: Read, Grep, Glob, Bash, Skill
 skills:
   - wow-addon-dev:wow-forever-api
   - wow-addon-dev:chat-output
-model: opus
+model: sonnet
 color: red
 ---
 
@@ -37,6 +37,20 @@ Check the addon's `flavor` in `addons.json`:
 2. **Third-Party Pattern Audit (when explicitly pointed at a studied external addon)**:
    - Focus on which traps, stale Retail/Classic assumptions, taint risks, or secrecy bugs affect
      patterns we might adopt—skip `chat-output` style nits on someone else's addon.
+
+## Speed & Scope Budget
+
+A review should take about 1-2 minutes, not a quarter of an hour.
+
+- **Diff-only.** Review the changed hunks from `git diff`. Read the lines around a hunk in a touched
+  file only when needed to verify a guard (a `canaccesstable` or `issecretvalue` check a few lines
+  up). Never scan untouched files across the repo.
+- **References on demand.** Do not read every `references/*.md` file up front. Open the one reference
+  file for a trap that is actually present in the diff, and skip unrelated rows (professions,
+  mail/auction, comms, channels) when the diff does not touch them.
+- **Fast exit.** Aim for 8-10 tool calls at most. When the diff matches no trap, answer `ready` at
+  once in 3-4 lines. Deep secret or taint engine work is a job for a direct, deeper request, not for
+  this pass.
 
 ## High-signal traps to hunt
 
