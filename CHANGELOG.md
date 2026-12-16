@@ -4,6 +4,14 @@ Each plugin's `version` in `plugins/<plugin>/.claude-plugin/plugin.json` goes up
 release: Claude Code files an installed plugin by its version, so an update that keeps the same
 number may never reach people who already installed it.
 
+## wow-addon-dev 0.5.54 - 2026-12-16 (Finess's copy)
+
+- `api-gotcha-reviewer` runs on `sonnet` again (was `opus` since 0.5.51): a diff against a checklist
+  is quick work, and a deep secret or taint question can still be put to a stronger model directly.
+  New "Speed & Scope Budget" section: review only the changed hunks, open only the reference file a
+  trap in the diff calls for, stop after 8-10 tool calls, and answer `ready` in a few lines when
+  nothing matches. The aim is 1-2 minutes per PR instead of 15 or more.
+
 ## wow-addon-dev 0.5.53 - 2026-12-15 (Finess's copy)
 
 Checks driven by data files, a branch watch for patch-diff, and dated facts:
