@@ -1,6 +1,6 @@
 ---
 name: curseforge-copy
-description: "Write or revise an addon's player-facing copy (the CurseForge page description first, also CHANGELOG entries and the README) in a human voice instead of AI filler: a list of banned words, phrasings and structures, a style (contractions, concrete examples), and a checklist before publishing. Use whenever writing or updating a CurseForge description, a changelog entry, or any text that presents an addon to players."
+description: "Use whenever writing or updating a CurseForge description, a changelog entry, a README or any text that presents an addon to players. A human voice instead of AI filler: banned words, phrasings and structures, a style (contractions, concrete examples), and a checklist before publishing."
 ---
 
 You're writing or revising **copy for players** (CurseForge page, changelog, README). The goal: it

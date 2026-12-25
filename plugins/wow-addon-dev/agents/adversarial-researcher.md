@@ -109,9 +109,10 @@ Quote secrecy tags verbatim from `Blizzard_APIDocumentationGenerated`: `SecretRe
 
 | Status | Means | May be built | May be relied on |
 |---|---|---|---|
-| `idea` | unchecked | no | no |
+| `unverified` | an idea or an inference, unchecked | no | no |
 | `declared` | UI source declares signal/sink legal | yes: guarded, with probe, marked unverified | no |
 | `reported` | another author measured it (cite addon, license, file) | yes, same conditions | no |
+| `seen` | seen on screen in game, not recorded by a probe (build, date, context) | yes | yes, in that context |
 | `measured` | our live probe verified it (build, date, context) | yes | yes, in that context |
 
 "Guarded" means refusal/secret falls back to "unknown" (never a wrong "absent"). Re-probe measured
@@ -126,7 +127,7 @@ entries after client builds that change their tags.
 - Derivation & failure modes: how it works, error bounds, when it lies
 - Patch risk & fallback: `intended` | `oversight` (+ PTR note if checked); fallback if closed
 - Probe: <name and file>, required contexts
-- Status: `idea` | `declared` | `reported` | `measured (build, date, context)`
+- Status: `unverified` | `declared` | `reported` | `seen` | `measured (build, date, context)`
 - Must not be used for: <hard-limit boundary>
 ```
 

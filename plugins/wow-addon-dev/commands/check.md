@@ -19,7 +19,8 @@ Then:
    Lua 5.1 found (the message says where to get Elune and where to unzip it).
 2. Otherwise give the verdict first: all passed, or which checks failed on which addon.
 3. For each failure, read the lines under it and fix the cause when the fix is clear and inside
-   the addon's code: a syntax error, a missing translation, a .toc line. For a size failure, say
+   the addon's code: a syntax error, a .toc line. A missing translation only warns and
+   never blocks (`"missing": "fail"` in the addon's `locale` block makes it block). For a size failure, say
    which function or file is over and propose how to split it before doing it. Never edit
    `addons.json` to make a check pass (raising a limit, turning `tocParity` off, adding to
    `untranslated`) without the user's go: that hides the problem instead of fixing it.

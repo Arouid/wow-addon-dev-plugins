@@ -1,7 +1,7 @@
 # December 2026 sweep: 663 more Forever repos
 
 On 2026-12-10, a GitHub code search on `.toc` files (`16001`, `Interface-Camelot`, `Interface-Forever`)
-found 501 Forever repos missing from the October list (`WoWAddons-workspace/docs/forever-github-repos.tsv`).
+found 501 Forever repos missing from the October list (the workspace's `docs/forever-github-repos.tsv`).
 All were read except three, whose licenses forbid reusing their systems: Zore's Scrolling Battle Text,
 AeonUI/MuscaUI, and Bleakfiber. That left 339 licensed repos and 162 with no license. Finess allowed
 reuse of the unlicensed ones on 2026-12-10 (see CLAUDE.md). Everything below is written in our own

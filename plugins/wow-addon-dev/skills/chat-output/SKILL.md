@@ -1,6 +1,6 @@
 ---
 name: chat-output
-description: "What a WoW addon may print to the chat frame, and when: only an answer to something the player just did (a slash command, a click on the addon's own frames, a keybinding); nothing at login except one line after an install or an update; never a line from a repeated game event or another player's message, except in a debug mode the player turns on by command. Covers on/off commands (typed alone they show the state, only on/off change it), one action = one line, no 'nothing happened' lines, where the rest goes instead (a toast in the game's own AlertFrame stack, an icon for a state), and a headless test that counts the lines. Use whenever you add or change a print, a DEFAULT_CHAT_FRAME:AddMessage or a Print helper, a login message, a notification, or a slash command that turns something on or off, and when a player says an addon spams the chat."
+description: "Use whenever you add or change a print, a chat-frame AddMessage, a login message, a notification or an on/off slash command, and when a player says an addon spams the chat. What a WoW addon may print and when: only an answer to something the player just did, one line per action, nothing from repeated events, where the rest goes, and a headless test that counts the lines."
 ---
 
 # Chat output
