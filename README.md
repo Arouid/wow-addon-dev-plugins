@@ -75,8 +75,7 @@ folder, or inside an addon folder (run it one level up, in the folder that holds
   [OK]   toc     2 .toc file(s), same Lua files in each
   [FAIL] size    3 file(s) checked, 1 over the limit
          [FUNCTION] Hello/Core.lua:12 OnEvent(): 74 lines (max 60, +14)
-  [FAIL] locale  12 key(s) used, 2 overlay(s), 1 blocking problem(s), 0 dead key(s)
-         [MISSING deDE] Bags full   (Hello/Bags.lua:40)
+  [OK]   locale  12 key(s) used, 2 overlay(s), 0 blocking problem(s), 1 missing translation(s) (warning only), 0 dead key(s)
   [FAIL] api     1 name(s) not found in the UI source (forever 1.60.1.71346)
          [API forever] Hello/Chat.lua:53 SendChatMessage(): only in a Blizzard_Deprecated shim: ...
 
@@ -88,8 +87,10 @@ Syntax is checked with the same Lua 5.1 the game runs, so `//` or `goto` that a 
 accept get caught. The `.toc` check catches a BOM, a listed file that isn't in the folder, and two `.toc` files that
 don't load the same Lua files. Size flags functions over 60 lines and files over 500, the point where I stop being able to
 change something without breaking something else (an agent too). Locale runs your locale files for
-each language and lists every `L["..."]` the code uses that a language lacks, with the line it's
-used on. Api looks up every Blizzard name the addon calls (functions, methods, `C_` functions,
+each language and fails on a translated string whose `%s` or `%d` don't match the key's, which
+would make `string.format` error in game. A `L["..."]` the code uses that a language lacks is only
+counted, since players still read the key; with `"missing": "fail"` in the addon's `locale` block,
+each one is listed with the line it's used on and fails the check. Api looks up every Blizzard name the addon calls (functions, methods, `C_` functions,
 `Enum` tables, events, frame templates) in Blizzard's own UI code for the client the addon targets,
 the clone `patch-diff` already uses: a typo, a name that only another client has, or one that
 survives only as a deprecation shim fails, each with its reason. It can't see names the engine

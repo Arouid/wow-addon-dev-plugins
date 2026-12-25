@@ -4,7 +4,7 @@ Each plugin's `version` in `plugins/<plugin>/.claude-plugin/plugin.json` goes up
 release: Claude Code files an installed plugin by its version, so an update that keeps the same
 number may never reach people who already installed it.
 
-## wow-addon-dev 0.5.55 - 2026-12-25 (Finess's copy)
+## wow-addon-dev 0.5.57 - 2026-12-25 (Finess's copy)
 
 Skills that cost less to load, and a test that keeps them that way:
 
@@ -25,6 +25,18 @@ Skills that cost less to load, and a test that keeps them that way:
 - One wording for two facts: the `adversarial-researcher` status ladder uses the five evidence tags
   (`unverified` in place of `idea`, plus `seen`), and the banned equipment-set call names the same
   replacements in `banned-apis.json` and `swarm` as in `wow-forever-api`.
+
+## wow-addon-dev 0.5.56 - 2026-12-25 (Finess's copy)
+
+- Missing translations warn, they no longer fail the `locale` check. A `L["..."]` an overlay lacks
+  (`[MISSING]`) and overlays that don't hold the same keys (`[PARITY]`) are counted in the summary,
+  `N missing translation(s) (warning only)`, and not listed. Players still read the key, in the
+  language it's written in. A translated string whose `%s`/`%d` don't match the key's still fails,
+  since `string.format` would error in game, and so does a locale file that doesn't load.
+- `"missing": "fail"` in an addon's `locale` block brings the old behaviour back: each missing
+  translation is listed with where it's used, and fails. Any other value is refused.
+- `--negative` proves the `locale` check on a `%s` dropped from an overlay string by default, and on a
+  missing translation when `"missing": "fail"` is set.
 
 ## wow-addon-dev 0.5.54 - 2026-12-16 (Finess's copy)
 

@@ -12,16 +12,30 @@
 --   dynamicKeys  keys the code builds at run time (counted as used)
 --   untranslated keys allowed to stay as they are in every overlay (brand names, "OK"...)
 --   whitelist    optional Lua file returning { dynamic = {...}, allowedUntranslated = {...} }
+--   missing      "warn" (default): a missing translation is counted, never blocking; "fail": it blocks
 --
 -- Locale files are really run (GetLocale stubbed, one pass per overlay), not parsed with patterns:
 -- the keys checked are exactly the ones the client would see. pairs(L) only returns the keys the
 -- active overlay set; the key -> key fallback lives in a metatable that pairs doesn't see.
 --
--- Blocking: [MISSING] (players see the untranslated key), [PLACEHOLDER] (string.format would
--- error), [PARITY] (overlays out of step). Warning only: [DEAD] (an overlay key no code uses).
--- Exit code 0 = fine, 1 = blocking problem, 2 = a locale file failed to load.
+-- Missing translations: [MISSING] (players see the untranslated key) and [PARITY] (overlays out of
+-- step). By default they are only counted in the summary (players still read the key, in the
+-- language it is written in); with missing = "fail" each is listed and blocks.
+-- Always blocking: [PLACEHOLDER] (string.format would error). Warning only: [DEAD] (an overlay key
+-- no code uses). Exit code 0 = fine, 1 = blocking problem, 2 = a locale file failed to load.
 
 local cfg = dofile(arg[1] or error("usage: lua check_locale.lua <config.lua>"))
+local missingBlocks = cfg.missing == "fail"
+local missingCount = 0
+
+-- A missing translation: listed and blocking with missing = "fail", only counted otherwise.
+-- Returns what it adds to the blocking count.
+local function reportMissing(line)
+  missingCount = missingCount + 1
+  if not missingBlocks then return 0 end
+  print(line)
+  return 1
+end
 
 local function readFile(path)
   local fh = io.open(path, "rb")
@@ -177,8 +191,7 @@ local function checkOverlay(lang, ov, used, untranslated)
   local errors, warnings = 0, 0
   for _, key in ipairs(sortedKeys(used)) do
     if ov[key] == nil and not untranslated[key] then
-      errors = errors + 1
-      print(string.format("[MISSING %s] %s   (%s)", lang, key, used[key]))
+      errors = errors + reportMissing(string.format("[MISSING %s] %s   (%s)", lang, key, used[key]))
     end
   end
   for _, key in ipairs(sortedKeys(ov)) do
@@ -200,14 +213,12 @@ local function checkParity(overlays)
     local ov = overlays[idx]
     for _, key in ipairs(sortedKeys(ref)) do
       if ov[key] == nil then
-        errors = errors + 1
-        print(string.format("[PARITY %s] %s is missing (present in %s)", cfg.overlays[idx], key, cfg.overlays[1]))
+        errors = errors + reportMissing(string.format("[PARITY %s] %s is missing (present in %s)", cfg.overlays[idx], key, cfg.overlays[1]))
       end
     end
     for _, key in ipairs(sortedKeys(ov)) do
       if ref[key] == nil then
-        errors = errors + 1
-        print(string.format("[PARITY %s] %s is extra (absent from %s)", cfg.overlays[idx], key, cfg.overlays[1]))
+        errors = errors + reportMissing(string.format("[PARITY %s] %s is extra (absent from %s)", cfg.overlays[idx], key, cfg.overlays[1]))
       end
     end
   end
@@ -241,6 +252,10 @@ for idx, lang in ipairs(cfg.overlays) do
 end
 errors = errors + checkParity(overlays)
 
-print(string.format("=> %d key(s) used, %d overlay(s), %d blocking problem(s), %d dead key(s)",
-  #sortedKeys(used), #cfg.overlays, errors, warnings))
+local missingNote = ""
+if not missingBlocks then
+  missingNote = string.format(", %d missing translation(s) (warning only)", missingCount)
+end
+print(string.format("=> %d key(s) used, %d overlay(s), %d blocking problem(s)%s, %d dead key(s)",
+  #sortedKeys(used), #cfg.overlays, errors, missingNote, warnings))
 os.exit(errors == 0 and 0 or 1)
