@@ -14,7 +14,7 @@ Skills that cost less to load, and a test that keeps them that way:
   (was section 17) now leads the file. The five corrections that sat at the end of section 16 are
   applied in the lines they correct (the identity gate's line range, the nameplate range, threat
   through `"target"` only, stack counts, the pandemic edge). The three researcher agents preload
-  this skill, so each starts about 21,000 characters lighter.
+  this skill, so each starts about 22,000 characters lighter.
 - Every skill description opens with when to use it and fits in 400 characters, so a cut listing
   still shows the trigger. The `swarm`, `study` and `api-study` descriptions open with their size
   rule (a swarm only for a feature that splits into independent parts; the studies only when asked).
