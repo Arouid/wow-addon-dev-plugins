@@ -1,5 +1,5 @@
 ---
-description: "Build or change a WoW addon feature with four agents: a Prober that checks every API against the targeted client's UI source and drafts in-game probes, a Coder that writes the Lua from the Prober's report, a Tester that runs the checks, the headless tests and the API-trap review (five fix loops at most), and an Adversarial Researcher that is called only when an agent is about to give up on or cut a feature because a value is secret (not on every routine secret or nil check): it comes back with plain signals and engine-side displays, and the Coder builds the ones that survive. Local policies (PvP scope, display features built on runtime leak or boundary findings, approved exceptions) come from the workspace's CLAUDE.md. Ends with a checklist of what a person must try in game."
+description: "Only for a feature that splits into independent parts: a small change to one or two files is done in the thread with the checks, not here. Builds or changes a WoW addon feature with four agents: a Prober, a Coder, a Tester (five fix loops at most), and an Adversarial Researcher called only when a secret is about to cut a feature. Local policies come from the workspace's CLAUDE.md. Ends with a checklist of what a person must try in game."
 argument-hint: "<what to build or change> [in <addon>]"
 ---
 
@@ -36,8 +36,8 @@ below.
   `HasScript`, `C_XMLUtil.GetTemplateInfo`) and take a registration's truth from
   `IsEventRegistered`, not from `pcall`. Never register a restricted event: neither one tagged
   `HasRestrictions` nor one tagged `RequireNPERestricted` (such as `TUTORIAL_COMBAT_EVENT`).
-- Never call `C_EquipmentSet.GetItemLocations` (reported to crash the client for some sets; read a
-  set with `GetItemIDs`).
+- Never call `C_EquipmentSet.GetItemLocations` (reported to crash the client for some sets; the check
+  fails on it, and `wow-forever-api` names what to call instead).
 - `pcall` goes around one risky call, never around a block.
 - No automation of play, no protected call from addon code in combat, nothing that goes around a
   restriction.

@@ -1,6 +1,6 @@
 ---
 name: workspace
-description: "How a WoW addon workspace set up by wow-addon-dev is organized: addons.json (which folders are addons, the client each one targets, which ones the tools include, the settings of the checks), how a flavor is read from the .toc ## Interface line, what each check of /wow-addon-dev:check catches and how to configure it (Elune, size limits, the locale block, toc parity, your own sources of hidden values, the opt-in combat, cvar and internal rules, headless tests), and how to check a Blizzard API against the UI source of the targeted client instead of from memory. Use when adding or renaming an addon, when a folder seems ignored, when a check fails or is skipped, when writing a headless test, or before calling or keeping a Blizzard API."
+description: "Use when adding or renaming an addon, when a folder seems ignored, when a check fails or is skipped, when writing a headless test, and before calling or keeping a Blizzard API. How a wow-addon-dev workspace is organized: addons.json, flavors read from the .toc, what each check of /wow-addon-dev:check catches and how to configure it, and how to check an API against the UI source."
 ---
 
 # WoW addon workspace

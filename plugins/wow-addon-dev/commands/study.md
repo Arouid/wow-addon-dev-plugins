@@ -1,5 +1,5 @@
 ---
-description: "Study the client's API and its top addons' code, and propose skill updates: refreshes Blizzard's UI source, updates the ledger of addon repositories (GitHub + CurseForge), reads the best unread or updated ones (licenses and AI-use notices handled as the workspace's CLAUDE.md says, with the license recorded for credit), and writes a dated report with proposed edits to wow-forever-api and forever-techniques, always in our own words with no copied code or text. Builds on docs/research/knowledge.md. --status shows the ledger only."
+description: "A long, wide read: run it only when asked, and pass --top or --repo to keep it small. Studies the client's API and its top addons' code and proposes skill updates: refreshes the UI source and the repository ledger, reads the best unread or updated addons (licenses and AI-use notices as the workspace's CLAUDE.md says), and writes a dated report with edits to wow-forever-api and forever-techniques in our own words. --status shows the ledger only."
 argument-hint: "[--top <n>] [--repo <owner/name> ...] [--discover] [--status] [subject to focus on]"
 ---
 

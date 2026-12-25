@@ -1,4 +1,4 @@
-# What the Forever Warlock addons teach (read for WarlockKit, 2026-12-10)
+# What the Forever Warlock addons teach (read 2026-12-10)
 
 Read on 2026-12-10 for Finess's Warlock addon. Shallow clones of each repo's default branch, all
 `## Interface: 16001` (Warlock Upkeep also targets other clients). Notes are in our own words, with

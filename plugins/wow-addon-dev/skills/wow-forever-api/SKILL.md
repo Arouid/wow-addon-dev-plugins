@@ -1,6 +1,6 @@
 ---
 name: wow-forever-api
-description: "Facts MEASURED on the WoW: Forever client (1.60.1, Mainline UI layer on vanilla content) and the traps they lead to: Classic APIs that are gone and fail silently, taint and protected frames, secret values, chat channels and communities, professions, mail, rendering and assets, SavedVariables. Use before calling or keeping a Blizzard API in a Forever addon, before concluding an API is dead or alive, and when something in game behaves unexpectedly. Every fact carries its target and the date it was measured. Many also hold on modern Retail, which shares the UI layer."
+description: "Use before calling or keeping a Blizzard API in a WoW: Forever addon, before concluding an API is dead or alive, and when something in game behaves unexpectedly. Dated facts measured on the Forever client (1.60.1, Mainline UI on vanilla content) and their traps: missing Classic APIs, taint and protected frames, secret values, chat channels, professions, mail, rendering, SavedVariables."
 ---
 
 # Measured facts about the WoW: Forever API

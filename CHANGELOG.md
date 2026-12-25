@@ -4,6 +4,28 @@ Each plugin's `version` in `plugins/<plugin>/.claude-plugin/plugin.json` goes up
 release: Claude Code files an installed plugin by its version, so an update that keeps the same
 number may never reach people who already installed it.
 
+## wow-addon-dev 0.5.55 - 2026-12-25 (Finess's copy)
+
+Skills that cost less to load, and a test that keeps them that way:
+
+- `forever-techniques`: `SKILL.md` goes from 644 lines to 371. Sections 0 to 5 stay as the core. The
+  dated study notes (sections 6 to 20) move, under the same numbers, to
+  `references/study-notes.md`, behind an index that says which one to open. What we measured in game
+  (was section 17) now leads the file. The five corrections that sat at the end of section 16 are
+  applied in the lines they correct (the identity gate's line range, the nameplate range, threat
+  through `"target"` only, stack counts, the pandemic edge). The three researcher agents preload
+  this skill, so each starts about 21,000 characters lighter.
+- Every skill description opens with when to use it and fits in 400 characters, so a cut listing
+  still shows the trigger. The `swarm`, `study` and `api-study` descriptions open with their size
+  rule (a swarm only for a feature that splits into independent parts; the studies only when asked).
+- New test `tests/skills-lint.test.js`: a description that is too long or does not open with its
+  trigger, a `SKILL.md` over 500 lines, a `references/` file that is named but missing, and a
+  private name in any file of this repository all fail the suite. The private names are held as
+  hashes, so the list itself gives nothing away. Four lines that carried such a name are reworded.
+- One wording for two facts: the `adversarial-researcher` status ladder uses the five evidence tags
+  (`unverified` in place of `idea`, plus `seen`), and the banned equipment-set call names the same
+  replacements in `banned-apis.json` and `swarm` as in `wow-forever-api`.
+
 ## wow-addon-dev 0.5.54 - 2026-12-16 (Finess's copy)
 
 - `api-gotcha-reviewer` runs on `sonnet` again (was `opus` since 0.5.51): a diff against a checklist

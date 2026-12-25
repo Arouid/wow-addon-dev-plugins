@@ -2,6 +2,6 @@
   "_comment": "Names an addon of that client must never use, whatever the UI source says: an event it must never register (kind \"event\") or a function it must never call (kind \"api\", a global or C_Namespace.Name). The api check fails on any use, in every file it reads; an addon keeps one on purpose by listing it under \"api\": { \"known\": [...] } in addons.json. Events the generated docs tag HasRestrictions are read from the docs themselves and need no entry here. One entry per name: the build and date it was established on, its evidence tag (measured, seen, declared, reported or unverified) and the reason, in your own words.",
   "forever": {
     "TUTORIAL_COMBAT_EVENT": { "kind": "event", "build": "1.60.1.71427", "date": "2026-12-12", "evidence": "declared", "reason": "RequireNPERestricted; restricted event" },
-    "C_EquipmentSet.GetItemLocations": { "kind": "api", "build": "1.60.1.71346", "date": "2026-12-11", "evidence": "reported", "reason": "Hard client crash on some saved sets; use C_Container.GetContainerItemEquipmentSetInfo" }
+    "C_EquipmentSet.GetItemLocations": { "kind": "api", "build": "1.60.1.71346", "date": "2026-12-11", "evidence": "reported", "reason": "Hard client crash on some saved sets; use C_Container.GetContainerItemEquipmentSetInfo for a bag item, C_EquipmentSet.GetItemIDs for a set's items" }
   }
 }
