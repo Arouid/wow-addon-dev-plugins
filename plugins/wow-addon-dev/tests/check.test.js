@@ -211,12 +211,36 @@ test('size: a long function fails, Libs/ is left out, limits come from addons.js
   assert.equal(r.code, 0);
 });
 
-test('locale: a missing translation fails with where the key is used', needsLua, () => {
-  const root = workspace();
+test('locale: a missing translation is only counted by default, and fails with where the key is used under "missing": "fail"', needsLua, () => {
+  let root = workspace();
   write(root, 'Hello/Extra.lua', 'local _, ns = ...\nlocal L = ns.L\nprint(L["Goodbye"])\n');
-  const r = check(root, '--only', 'locale');
+  let r = check(root, '--only', 'locale');
+  assert.equal(r.code, 0, r.out);
+  assert.match(r.out, /\[OK\]\s+locale\s+2 key\(s\) used, 1 overlay\(s\), 0 blocking problem\(s\), 1 missing translation\(s\) \(warning only\)/);
+  assert.doesNotMatch(r.out, /\[MISSING/);
+  root = workspace({ locale: { overlays: ['frFR'], files: ['Hello_Locale*.lua'], missing: 'fail' } });
+  write(root, 'Hello/Extra.lua', 'local _, ns = ...\nlocal L = ns.L\nprint(L["Goodbye"])\n');
+  r = check(root, '--only', 'locale');
   assert.equal(r.code, 1);
   assert.match(r.out, /\[MISSING frFR\] Goodbye\s+\(Hello\/Extra\.lua:3\)/);
+  assert.doesNotMatch(r.out, /warning only/);
+});
+
+test('locale: overlays out of step only warn by default, fail under "missing": "fail"; another value is refused', needsLua, () => {
+  const make = (missing) => {
+    const root = workspace({ locale: { overlays: ['frFR', 'deDE'], files: ['Hello_Locale*.lua'], missing } });
+    write(root, 'Hello/Hello_Locale_deDE.lua', 'local _, ns = ...\nif GetLocale() ~= "deDE" then return end\n');
+    return root;
+  };
+  let r = check(make(undefined), '--only', 'locale');
+  assert.equal(r.code, 0, r.out);
+  assert.match(r.out, /0 blocking problem\(s\), 2 missing translation\(s\) \(warning only\)/);
+  r = check(make('fail'), '--only', 'locale');
+  assert.equal(r.code, 1);
+  assert.match(r.out, /\[PARITY deDE\] Hello %s is missing \(present in frFR\)/);
+  r = check(make('maybe'), '--only', 'locale');
+  assert.equal(r.code, 1);
+  assert.match(r.out, /"locale\.missing" must be "warn"/);
 });
 
 test('locale: keys in comments and inside other strings are not keys', needsLua, () => {
@@ -240,6 +264,7 @@ test('locale: a global table works too, and an unconfigured addon is skipped, no
   write(root, 'Hello/Hello_Locale.lua', 'HelloGlobal.L = setmetatable({}, { __index = function(_, k) return k end })\n');
   write(root, 'Hello/Hello_Locale_frFR.lua', 'if GetLocale() ~= "frFR" then return end\nHelloGlobal.L["Hello %s"] = "Bonjour %s"\n');
   assert.equal(check(root, '--only', 'locale').code, 0);
+  assert.match(check(root, '--negative', '--only', 'locale').out, /\[CAUGHT\]\s+locale\s+an overlay string/);
   const plain = workspace({ locale: undefined });
   assert.match(check(plain, '--only', 'locale').out, /\[SKIP\]\s+locale\s+not configured/);
 });
@@ -278,10 +303,18 @@ test('--negative: a break planted for each check that runs is caught; the checks
   const r = check(root, '--negative');
   assert.equal(r.code, 0, r.out);
   for (const gate of ['syntax', 'toc', 'size', 'locale', 'tests']) assert.match(r.out, new RegExp(`\\[CAUGHT\\]\\s+${gate}\\s`));
+  assert.match(r.out, /\[CAUGHT\]\s+locale\s+an overlay string without the key's %s/);
   assert.match(r.out, /\[UNPROVEN\] api\s+the check is skipped/);
   assert.match(r.out, /\[UNPROVEN\] combat\s+the check is skipped \(not configured/);
   assert.match(r.out, /\[UNPROVEN\] cvar\s+the check is skipped \(not configured/);
   assert.match(r.out, /\[UNPROVEN\] internal\s+the check is skipped \(not configured/);
   assert.match(r.out, /6 planted break\(s\) caught\. 6 check\(s\) unproven/);
   assert.equal(check(root).code, 0, 'the workspace itself is untouched');
+});
+
+test('--negative: under "missing": "fail" the locale check is proven on a missing translation', needsLua, () => {
+  const root = workspace({ locale: { overlays: ['frFR'], files: ['Hello_Locale*.lua'], missing: 'fail' } });
+  const r = check(root, '--negative', '--only', 'locale');
+  assert.equal(r.code, 0, r.out);
+  assert.match(r.out, /\[CAUGHT\]\s+locale\s+a text no locale file translates/);
 });

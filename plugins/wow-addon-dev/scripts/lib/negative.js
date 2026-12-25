@@ -135,13 +135,24 @@ const PLANTS = {
     },
   ],
   locale: [
+    // A missing translation blocks only with "missing": "fail"; by default it is only counted, so
+    // the break planted then is the one that always blocks: an overlay string that drops a %s.
     (ctx, name) => {
       const plan = localePlan(ctx, name);
-      const rel = plan.config && plan.config.codeFiles[0];
+      if (!plan.config) return null;
+      const { table, missing } = plan.config;
+      if (missing === 'fail') {
+        const rel = plan.config.codeFiles[0];
+        if (!rel) return null;
+        append(ctx, rel, `local _ = ${table[table.length - 1]}["${MARK} has no translation"]`);
+        return `a text no locale file translates, in ${rel}`;
+      }
+      const rel = plan.config.localeFiles[plan.config.localeFiles.length - 1];
       if (!rel) return null;
-      const L = plan.config.table[plan.config.table.length - 1];
-      append(ctx, rel, `local _ = ${L}["${MARK} has no translation"]`);
-      return `a text no locale file translates, in ${rel}`;
+      const root = table[0] === 'ns' ? 'select(2, ...)' : `_G["${table[0]}"]`;
+      const holder = [`${MARK}T`].concat(table.slice(1)).join('.');
+      append(ctx, rel, `local ${MARK}T = ${root}\n${holder}["${MARK} %s"] = "${MARK}"`);
+      return `an overlay string without the key's %s, in ${rel}`;
     },
   ],
   api: [
