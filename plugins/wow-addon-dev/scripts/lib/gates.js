@@ -139,6 +139,9 @@ function localePlan(ctx, name) {
   if (!Array.isArray(l.overlays) || l.overlays.length === 0) {
     return { error: '"locale.overlays" must list the locales to check, for example ["frFR", "deDE"]' };
   }
+  if (l.missing !== undefined && l.missing !== 'warn' && l.missing !== 'fail') {
+    return { error: '"locale.missing" must be "warn" (the default: missing translations are counted, never blocking) or "fail"' };
+  }
   const dir = path.join(ctx.root, name);
   const patterns = Array.isArray(l.files) && l.files.length ? l.files : [`${name}_Locale.lua`, `${name}_Locale_*.lua`];
   const localeFiles = [...new Set(patterns.flatMap((p) => globFiles(ctx.root, dir, p)))];
@@ -155,6 +158,7 @@ function localePlan(ctx, name) {
       dynamicKeys: Array.isArray(l.dynamicKeys) ? l.dynamicKeys : [],
       untranslated: Array.isArray(l.untranslated) ? l.untranslated : [],
       whitelist: whitelist ? path.resolve(ctx.root, whitelist) : null,
+      missing: l.missing === 'fail' ? 'fail' : 'warn',
     },
   };
 }
