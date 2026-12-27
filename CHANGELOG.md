@@ -4,6 +4,11 @@ Each plugin's `version` in `plugins/<plugin>/.claude-plugin/plugin.json` goes up
 release: Claude Code files an installed plugin by its version, so an update that keeps the same
 number may never reach people who already installed it.
 
+## wow-addon-dev 0.5.58 - 2026-12-27
+
+- `api-gotcha-reviewer`: in a PR review, the description and commit messages are claims to check
+  against the diff; a claim the code doesn't back is reported.
+
 ## wow-addon-dev 0.5.57 - 2026-12-25 (Finess's copy)
 
 Skills that cost less to load, and a test that keeps them that way:
