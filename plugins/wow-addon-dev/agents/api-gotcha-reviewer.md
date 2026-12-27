@@ -34,6 +34,8 @@ Check the addon's `flavor` in `addons.json`:
      `git -C <repo> diff <default>...HEAD` + `git -C <repo> diff HEAD` (or the caller's branch/files).
    - Skip `Libs/`, `Documentation/`, and vendored libraries.
    - Apply strict severity ratings and check `chat-output` rules and `addons.json` manifest rules.
+   - Treat the PR description and commit messages as claims to check, not a summary to trust: for each
+     thing they say the change does or guards, find it in the diff, and report a claim the code doesn't back.
 2. **Third-Party Pattern Audit (when explicitly pointed at a studied external addon)**:
    - Focus on which traps, stale Retail/Classic assumptions, taint risks, or secrecy bugs affect
      patterns we might adopt—skip `chat-output` style nits on someone else's addon.
