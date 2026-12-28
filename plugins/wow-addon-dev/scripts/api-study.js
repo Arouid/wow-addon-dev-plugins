@@ -3,7 +3,7 @@
 // The bookkeeping half of /wow-addon-dev:api-study: which documented API entries of a client carry
 // a secrecy or restriction tag (or sit untagged among tagged ones), which build added or changed
 // them, whether the workspace's notes already name them, and which ones a study run has read. The
-// study itself is the api-researcher agent's job, paired with the adversarial-researcher; this keeps
+// study itself is the wow-researcher agent's job (api-study mode), paired with the adversarial-researcher; this keeps
 // a run from reading the same entry twice and puts a new build's changes first.
 //
 //   node api-study.js index  [--source <clone>] [--wowless <dir>] [--skills <dir>] [--notes <path> ...]

@@ -55,7 +55,7 @@ below.
 
 ## 1. Prober (read-only)
 
-Use the `wow-api-lookup` agent for single lookups, a general agent with the same method for a long
+Use the `wow-researcher` agent (lookup mode) for single lookups, a general agent with the same method for a long
 list. It returns a JSON report: for each API the feature needs, where it is documented and used
 (`path:line`), its signature, its restriction tags quoted as written, how it fails (throws, nil,
 secret), what the skills already measured (with dates), and, for anything only the game can

@@ -200,7 +200,7 @@ command).
 /wow-addon-dev:study --status
 ```
 
-It hands the job to the `addon-researcher` agent. The agent starts from
+It hands the job to the `wow-researcher` agent, in its addon-study mode. The agent starts from
 `docs/research/knowledge.md` in your workspace (what earlier runs and your own research already
 found, so it doesn't rediscover it), runs `patch-diff` for the API side, then keeps a ledger of the
 addon repositories for your client in `docs/research/repos.tsv`: GitHub code search on the `.toc`
@@ -267,10 +267,10 @@ secrecy tag that moved (`DamageMeterCombatSource: specIconID NeverSecret -> Secr
 it and how, the build it went away in.
 
 A run takes one slice (a new build's changed entries first) and goes through three agents. The
-`api-researcher` reads each entry with its nearest siblings and the places Blizzard's own code calls
+`wow-researcher`, in its api-study mode, reads each entry with its nearest siblings and the places Blizzard's own code calls
 it, and writes a brief. The `adversarial-researcher` asks of the brief what the engine can draw from
 a hidden value with no Lua work on it, and which read might answer plain where its neighbours don't.
-The `api-researcher` then checks every claim against the source line by line, sorts what can be
+The `wow-researcher` then checks every claim against the source line by line, sorts what can be
 built (display only) from what is borderline (a gap in the seal: measured at most, and you decide)
 and what crosses a line (dropped, with the reason), writes the read-only probes to run in game, and
 marks the ledger so the next run starts where this one stopped. The report lands in
@@ -293,17 +293,18 @@ Skills load when the subject comes up, and agents are helpers Claude can hand a 
   did, says nothing at login except after an update, and never prints a line per cast or per
   event. It came from a comment a player left on one of my addons: "Too much chat spam, and the
   /ley signal off just turns itself back on."
-- The `wow-api-lookup` agent looks an API up in Blizzard's UI source for the client your addon
+- The `wow-researcher` agent looks an API up in Blizzard's UI source for the client your addon
   targets (clone [Gethe/wow-ui-source](https://github.com/Gethe/wow-ui-source) into
   `Documentation/wow-ui-source-<branch>`), and never treats a missing doc entry as proof the API is
-  gone.
+  gone. That lookup is its default mode. Its two study modes are below; each one's procedure sits in
+  `research/` and loads only when that study runs, so a lookup stays small.
 - The `api-gotcha-reviewer` agent reads your diff before a release and flags the traps above, each
   with the measured fact behind it, plus any new chat line that breaks `chat-output`.
-- The `addon-researcher` agent studies the API and the top addons' code and proposes skill edits
-  (see [Studying the API and the top addons](#studying-the-api-and-the-top-addons)).
+- In its addon-study mode, `wow-researcher` studies the API and the top addons' code and proposes
+  skill edits (see [Studying the API and the top addons](#studying-the-api-and-the-top-addons)).
 - The `adversarial-researcher` agent takes over wherever a value comes back hidden: it looks for a
   plain signal or a widget that shows the value without reading it, each with a read-only probe.
-- The `api-researcher` agent studies the API surface slice by slice with it (see
+- In its api-study mode, `wow-researcher` studies the API surface slice by slice with it (see
   [Studying the API surface](#studying-the-api-surface-with-the-adversarial-researcher)).
 
 ## Guardrails

@@ -11,7 +11,10 @@ From the workspace folder (the one with `addons.json`).
    `node "${CLAUDE_PLUGIN_ROOT}/scripts/study.js" status` and the same with `plan --top 15`, relay
    both, and stop.
 
-2. Otherwise hand the work to the `wow-addon-dev:addon-researcher` agent (Agent tool), passing it:
+2. Otherwise hand the work to the `wow-addon-dev:wow-researcher` agent (Agent tool) in
+   **addon-study mode** (it then reads `<plugin>/research/addon-study.md`). Pass the `model` override for this session's model (the agent's own default, Sonnet, is
+   sized for lookups; studies ran on the session's model before 0.5.59).
+   Pass it:
    - the workspace folder and the plugin folder (`${CLAUDE_PLUGIN_ROOT}`);
    - `--top`, every `--repo`, and `--discover` (run discovery even if the last one is recent) from
      `$ARGUMENTS`;

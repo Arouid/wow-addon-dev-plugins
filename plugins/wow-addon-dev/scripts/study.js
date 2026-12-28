@@ -2,7 +2,7 @@
 'use strict';
 // The bookkeeping half of /wow-addon-dev:study: which addon repositories exist for a client, what
 // their licenses are, which ones were read and at which commit. The reading itself is the
-// addon-researcher agent's job; this keeps it from reading the same repo twice or missing a new one.
+// wow-researcher agent's job (addon-study mode); this keeps it from reading the same repo twice or missing a new one.
 //
 //   node study.js discover [--interface 16001,Interface-Camelot,...] [--max-pages 10]
 //   node study.js plan     [--top 15] [--classes permissive,copyleft,custom,none] [--repo a/b ...] [--json]

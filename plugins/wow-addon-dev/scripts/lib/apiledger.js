@@ -3,7 +3,7 @@
 // event or structure that carries a secrecy or restriction tag, or sits untagged among tagged ones,
 // and every predicate: the conditions those tags name),
 // with the families of tags it belongs to, the builds it was seen and changed in, whether the
-// workspace's notes already name it, and what the api-researcher agent made of it.
+// workspace's notes already name it, and what the wow-researcher agent made of it.
 // Pure functions here; scripts/api-study.js does the I/O.
 
 const { formatTags, parseTags } = require('./apidocs');
