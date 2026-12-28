@@ -25,7 +25,7 @@ Then:
    `addons.json` to make a check pass (raising a limit, turning `tocParity` off, adding to
    `untranslated`) without the user's go: that hides the problem instead of fixing it.
 4. For an `api` failure, don't trust the line or dismiss it: look the name up with the
-   `wow-api-lookup` agent (or in the clone yourself). A typo or another client's API gets fixed in
+   `wow-researcher` agent (lookup mode, or in the clone yourself). A typo or another client's API gets fixed in
    the code. A name only in a `Blizzard_Deprecated` shim gets replaced by what the shim calls. A
    name you can't find anywhere may still exist in the engine: ask the user to `/dump` it in game,
    and add it to `"api": { "known": [...] }` only once it is confirmed there.

@@ -1,6 +1,6 @@
 'use strict';
 // The study ledger: one TSV row per addon repository found on GitHub, with its license class, its
-// popularity, and what the addon-researcher agent made of it (which commit it read, when, verdict).
+// popularity, and what the wow-researcher agent made of it (which commit it read, when, verdict).
 // Pure functions here; scripts/study.js does the I/O and the GitHub calls.
 
 const COLUMNS = [

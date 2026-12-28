@@ -4,6 +4,20 @@ Each plugin's `version` in `plugins/<plugin>/.claude-plugin/plugin.json` goes up
 release: Claude Code files an installed plugin by its version, so an update that keeps the same
 number may never reach people who already installed it.
 
+## wow-addon-dev 0.5.59 - 2026-12-28
+
+Three research agents become one, `wow-researcher`, with three modes:
+
+- `lookup` (the default) is the old `wow-api-lookup`: same method, same output, writes nothing, Sonnet.
+- `api-study` is the old `api-researcher`, and `addon-study` the old `addon-researcher`. Their
+  procedures move word for word to `research/api-study.md` and `research/addon-study.md`, which the
+  agent reads only in that mode. A lookup no longer loads them, and it no longer preloads
+  `forever-techniques`: a study mode loads it with `Skill`.
+- The agent list a session carries goes from three long descriptions to one. `api-study` and `study`
+  name the mode and pass the session's model, because the agent's own default (Sonnet) is sized
+  for lookups. `check`, `swarm`, the `workspace` skill, the scripts' comments and this README use
+  the new name.
+
 ## wow-addon-dev 0.5.58 - 2026-12-27
 
 - `api-gotcha-reviewer`: in a PR review, the description and commit messages are claims to check

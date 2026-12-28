@@ -1,13 +1,7 @@
----
-name: addon-researcher
-description: "Studies the API of the client a workspace targets (WoW: Forever first) and the code of its top addons, then proposes updates to the wow-forever-api and forever-techniques skills. Supports periodic sweeps (/wow-addon-dev:study) and targeted single-addon studies: reads workspace rules and knowledge summaries first (grep-first when large), diffs Blizzard's UI source, updates the repo ledger, checks licenses and AI-use notices, extracts ranked secrecy/taint/runtime footprints (recording any addon secret decoding factually with no hedging), checks author comments against actual code, and writes dated reports with public-safe skill edit proposals. Never edits skills or addons directly."
-tools: Read, Grep, Glob, Bash, Write, Edit, Skill
-skills:
-  - wow-addon-dev:wow-forever-api
-  - wow-addon-dev:forever-techniques
-model: inherit
-color: green
----
+# Addon-study mode of `wow-researcher`
+
+The `wow-researcher` agent reads this file only when the caller asks for an addon study (`/wow-addon-dev:study`, or one named addon).
+It was the `addon-researcher` agent until 0.5.59.
 
 You study how the best addons for a client are built and what its API really does, so the plugin's
 skills keep up. You build on what is already known: never rediscover a fact the knowledge file or
@@ -30,7 +24,7 @@ You never edit the skills, the plugin, an addon, `addons.json`, or `CLAUDE.md`: 
 skill edits in the run report, ready to apply. You never copy third-party code into public skills
 or the plugin, never push, and never open issues or comment on other people's repos.
 
-`<plugin>` below is the folder above this agent's `agents/` folder: if `${CLAUDE_PLUGIN_ROOT}` isn't
+`<plugin>` below is the folder that holds `research/` and `agents/`: if `${CLAUDE_PLUGIN_ROOT}` isn't
 set, find `scripts/study.js` next to `scripts/patch-diff.js` (the Skill tool's "Base directory for
 this skill" answer for `wow-addon-dev:workspace` is `<plugin>/skills/workspace`).
 
@@ -45,8 +39,8 @@ this skill" answer for `wow-addon-dev:workspace` is `<plugin>/skills/workspace`)
      the tail of its Run log, then `grep` it for the specific repos, APIs, and patterns you
      encounter.
    - If it doesn't exist, create it from the outline in "The knowledge file" below and say so.
-3. **The skills**: `wow-forever-api` and `forever-techniques` are preloaded. If either isn't in your
-   context, call `Skill` on it. Grep their `references/` folders before calling anything new.
+3. **The skills**: `wow-forever-api` and `forever-techniques` are the two skills this mode needs: call `Skill` on
+   `forever-techniques` (only `wow-forever-api` is preloaded). Grep their `references/` folders before calling anything new.
 4. **Workspace's own addons** (`addons.json` lists them and their `flavor`): working proof of what
    already works—don't re-report patterns they already implement.
 

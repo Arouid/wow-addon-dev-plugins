@@ -283,7 +283,7 @@ Classic, and the other way round. Blizzard's UI code is mirrored, one branch per
 `classic`, `classic_era`, `classic_anniversary`, `forever` and their `_ptr` / `_beta` variants.
 
 Clone the branch of each client you target into `Documentation/` at the workspace root, where the
-`wow-api-lookup` agent looks:
+`wow-researcher` agent looks:
 
 ```
 git clone --depth 1 --branch <branch> https://github.com/Gethe/wow-ui-source.git Documentation/wow-ui-source-<branch>
@@ -301,7 +301,7 @@ Then, before calling or keeping an API:
 
 1. Search the API name in the clone of the branch the addon targets (`Interface/AddOns/Blizzard_*`
    and the `Blizzard_APIDocumentationGenerated` folder, which lists signatures). The
-   `wow-api-lookup` agent does this for you.
+   `wow-researcher` agent (lookup mode) does this for you.
 2. If Blizzard's own UI calls it, copy how they call it: argument order, return values, the event
    they wait for first.
 3. If it isn't there, don't assume it exists on that client, and don't assume it's gone either: the

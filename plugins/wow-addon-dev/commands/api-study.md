@@ -1,5 +1,5 @@
 ---
-description: "A long run with three agent passes: run it only when asked, and pass --top or --slice to keep it small. Studies the client's API surface one slice at a time: the api-researcher picks tagged entries from the ledger (docs/research/apis.tsv), the adversarial-researcher looks for what the engine can draw from hidden values, then the api-researcher checks every claim against the source, writes read-only probes and proposes skill edits. --status shows the ledger only; --index refreshes it only."
+description: "A long run with three agent passes: run it only when asked, and pass --top or --slice to keep it small. Studies the client's API surface one slice at a time: the wow-researcher (api-study mode) picks tagged entries from the ledger (docs/research/apis.tsv), the adversarial-researcher looks for what the engine can draw from hidden values, then the wow-researcher checks every claim against the source, writes read-only probes and proposes skill edits. --status shows the ledger only; --index refreshes it only."
 argument-hint: "[--slice <family|new>] [--top <n>] [--system <name>] [--api <name> ...] [--unknown] [--status] [--index] [--diff [--from <build>] [--to <build>]] [--history] [subject]"
 ---
 
@@ -30,12 +30,15 @@ From the workspace folder (the one with `addons.json`). `S` below is
 
 2. Otherwise you are the conductor of a three-step run. Each agent gets a brief that names the
    workspace folder, the plugin folder (`${CLAUDE_PLUGIN_ROOT}`) and the report's path once there
-   is one. If this session doesn't offer the `wow-addon-dev:api-researcher` or
-   `wow-addon-dev:adversarial-researcher` agent types (an older copy of the plugin is installed),
-   start a general-purpose agent instead and give it the body of `<plugin>/agents/<name>.md` as the
+   is one. Every `wow-researcher` brief says **api-study mode** (the agent then reads
+   `<plugin>/research/api-study.md`). Pass the `model` override for this session's model (the agent's own default, Sonnet, is
+   sized for lookups; studies ran on the session's model before 0.5.59). If this session doesn't offer the
+   `wow-addon-dev:wow-researcher` or `wow-addon-dev:adversarial-researcher` agent types (an older copy
+   of the plugin is installed), start a general-purpose agent instead and give it the body of
+   `<plugin>/agents/<name>.md` (plus `<plugin>/research/api-study.md` for the researcher) as the
    first part of its brief.
 
-   a. **Survey.** Start `api-researcher` for pass 1 with what `$ARGUMENTS` asks: `--slice`, `--top`,
+   a. **Survey.** Start `wow-researcher` in api-study mode for pass 1 with what `$ARGUMENTS` asks: `--slice`, `--top`,
       `--system`, every `--api`, `--unknown`, and any words left as the subject ("the damage meter",
       "colours a widget takes from a hidden value"). It returns the path of the run's report, whose
       last section is the brief.
@@ -52,7 +55,7 @@ From the workspace folder (the one with `addons.json`). `S` below is
       A run of about 20 entries took three agents about 40 minutes in its first trial (2026-12-12);
       ask for a smaller `--top` when time matters.
 
-   c. **Verify.** Start `api-researcher` again for pass 2 with the report's path. It checks every
+   c. **Verify.** Start `wow-researcher` in api-study mode again for pass 2 with the report's path. It checks every
       idea against the source, sorts them, writes the probes, marks the ledger and finishes the
       report.
 
