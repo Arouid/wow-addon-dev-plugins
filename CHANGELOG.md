@@ -4,6 +4,17 @@ Each plugin's `version` in `plugins/<plugin>/.claude-plugin/plugin.json` goes up
 release: Claude Code files an installed plugin by its version, so an update that keeps the same
 number may never reach people who already installed it.
 
+## wow-addon-dev 0.5.60 - 2026-12-29
+
+Three notes from a study of a public Forever addon:
+
+- `forever-techniques` (secure buttons): a weapon oil or stone in one click with `target-slot`.
+- `wow-forever-api` `taint-and-protected-frames.md`: a keybinding row built on an addon's own
+  settings page taints the Keybindings page in combat; `Settings.OpenToCategory` is restricted
+  on 71619.
+- `wow-forever-api` `missing-apis-and-guards.md`: the 3rd argument of `UnitHealthPercent` and
+  `UnitPowerPercent` means different things.
+
 ## wow-addon-dev 0.5.59 - 2026-12-28
 
 Three research agents become one, `wow-researcher`, with three modes:
