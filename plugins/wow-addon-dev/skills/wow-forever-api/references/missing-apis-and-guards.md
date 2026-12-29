@@ -119,6 +119,14 @@ direct reference: `hooksecurefunc("Foo")` then only fires on calls by name, so h
 (`HookScript("OnShow")`) instead (measured on Era, July 2026, not re-checked on Forever). Loading
 on demand itself is checked on Forever for `Blizzard_Professions`.
 
+## `UnitHealthPercent` and `UnitPowerPercent` look alike, their 3rd argument doesn't
+
+`UnitHealthPercent(unit, usePredicted = true, curve)` but
+`UnitPowerPercent(unit, powerType, unmodified = false, curve)` → **declared** (build 71619,
+`UnitDocumentation.lua:1506-1523` and `:2838-2856`). Code copied from one to the other passes the
+wrong flag in silence: `false` on health turns predicted (incoming) heals off, `false` on power is
+already the default. Name the flag in a comment at every call.
+
 ## Protected functions met on the way
 
 - `CastSpellByName` is **protected** on Forever (2026-09-19), like

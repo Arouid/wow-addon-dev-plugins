@@ -312,6 +312,12 @@ counts them).
   `PLAYER_REGEN_DISABLED`. `CLICK <Button>:LeftButton` key bindings work → **measured**
   (Buff next, 2026-10-04).
 - A string from the network never goes into `macrotext` unsanitized (a newline adds a command).
+- **A weapon oil or stone in one click**: `SecureActionButtonTemplate` with `type = "item"`,
+  `item = "item:<id>"` and `target-slot = 16` (main hand) or `17` (off hand), set out of combat.
+  When the item's spell asks for an item target, Blizzard's click handler calls
+  `UseInventoryItem(slot)`, so no target cursor is left for the player → **declared**
+  (`Blizzard_FrameXML/SecureTemplates.lua:768-777`, build 71619); a public Forever food-bar addon
+  ships it (QuickFoodBar 0.5.2, MIT) → **reported**. With two weapons, use two buttons or ask.
 - **Secure snippets work on current builds; ours is still to probe.** Broken on 69893 and 70009
   (`loadstring_untainted` missing: no `SecureHandler*`, no state drivers; Priestly). Working since:
   a probe on 70338 (Pagle, `references/dec-2026-sweep.md`), a measurement on 70425 in

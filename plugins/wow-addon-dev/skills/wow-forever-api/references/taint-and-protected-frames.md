@@ -271,6 +271,14 @@ dungeon, out of combat). Re-check with the same gestures after a patch.
   `/reload`, through `UPDATE_BINDINGS`. Whether the section opened expanded or collapsed wasn't
   noted. Sending players to Blizzard's page means Blizzard shows what a key was bound to before;
   a home-made key capture with `SetBinding` would silently take the key from another action.
+- **No keybinding row on your own settings page**: building one with
+  `CreateKeybindingEntryInitializer` from addon code taints the settings list, after which the
+  Keybindings page can't change a key in combat → **reported** (2026-12, QuickFoodBar 0.5.2 citing
+  LFGForever). A button row that opens `Settings.KEYBINDINGS_CATEGORY_ID`, as above, avoids it.
+  Note that `Settings.OpenToCategory` goes through `C_SettingsUtil.OpenSettingsPanel`, declared
+  `HasRestrictions` and `SecretArguments = "AllowedWhenUntainted"` on 71619
+  (`SettingsUtilDocumentation.lua:15-18`): the out-of-combat open measured above (70291) is not yet
+  re-checked on 71619 → **unverified** there.
 - **Who cast a buff on someone else: `sourceUnit`, never `isFromPlayerOrPlayerPet`.** Measured
   2026-10-04 (same build), counting the buffs read through nameplate tokens during one minute in
   front of the Ironforge bank. With `isFromPlayerOrPlayerPet` as a fallback when `sourceUnit` was
